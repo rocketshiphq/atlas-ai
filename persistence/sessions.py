@@ -201,7 +201,7 @@ class FirestoreSessionRepository:
         self,
         old_session_id: str,
         new_session_id: str,
-        data: Mapping[str, Any],
+        data: Optional[Mapping[str, Any]] = None,
         *,
         expires_at: Optional[datetime] = None,
         reason: str,
@@ -231,6 +231,9 @@ class FirestoreSessionRepository:
             if getattr(new_snapshot, "exists", False):
                 raise SessionConflictError("new session ID already exists")
 
+            payload = self._decrypt(old_session_id, old_document) if data is None else data
+            if data is None and not payload:
+                raise SessionConflictError("cannot rotate an empty session")
             revoked = deepcopy(old_document)
             revoked.update(
                 {
@@ -242,12 +245,12 @@ class FirestoreSessionRepository:
                 }
             )
             new_document = self._encrypted_document(
-                new_session_id, data, version=1, created_at=now,
+                new_session_id, payload, version=1, created_at=now,
                 updated_at=now, expires_at=expires_at,
             )
             transaction.set(old_ref, revoked)
             transaction.set(new_ref, new_document)
-            return self._record(new_session_id, data, new_document)
+            return self._record(new_session_id, payload, new_document)
 
         return self._run_transaction(operation)
 

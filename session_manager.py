@@ -212,7 +212,7 @@ class FileSessionStore:
                 del self._sessions[session_id]
                 self._save()
 
-    def rotate(self, old_session_id: str, new_session_id: str, data: dict, *, reason: str):
+    def rotate(self, old_session_id: str, new_session_id: str, data: Optional[dict] = None, *, reason: str):
         """Replace an old local session under the same write lock."""
         del reason  # Local fallback deletes rather than retaining revocation metadata.
         with self._lock:
@@ -220,7 +220,10 @@ class FileSessionStore:
                 raise SessionConflictError("old session is missing")
             if new_session_id in self._sessions:
                 raise SessionConflictError("new session ID already exists")
-            self._sessions[new_session_id] = data
+            payload = self._sessions[old_session_id] if data is None else data
+            if data is None and not payload:
+                raise SessionConflictError("cannot rotate an empty session")
+            self._sessions[new_session_id] = payload
             del self._sessions[old_session_id]
             self._save()
 
@@ -399,11 +402,8 @@ def rotate_session(request: Request, *, reason: str = "authentication") -> str:
     old_session_id = get_session_id(request)
     if not old_session_id:
         raise SessionConflictError("cannot rotate an uninitialized session")
-    data = session_store.get(old_session_id)
-    if not data:
-        raise SessionConflictError("cannot rotate an inactive session")
     new_session_id = str(uuid.uuid4())
-    session_store.rotate(old_session_id, new_session_id, data, reason=reason)
+    session_store.rotate(old_session_id, new_session_id, reason=reason)
     request.session.clear()
     request.session["session_id"] = new_session_id
     return new_session_id

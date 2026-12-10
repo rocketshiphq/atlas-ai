@@ -1,6 +1,7 @@
 import base64
 import json
 import os
+import tempfile
 import threading
 import unittest
 from copy import deepcopy
@@ -304,6 +305,47 @@ class FirestoreSessionRepositoryTest(unittest.TestCase):
 
 
 class SessionRuntimeTest(unittest.TestCase):
+    def test_request_rotation_preserves_update_before_transaction(self):
+        class Request:
+            session = {"session_id": "old"}
+
+        repo = FirestoreSessionRepository(
+            _Firestore(), SessionKeyring.from_mapping({"current": _key(1)}, active_key_id="current")
+        )
+        repo.set("old", {"access_token": "meta-token"})
+        real_rotate = repo.rotate
+
+        def concurrent_update_then_rotate(*args, **kwargs):
+            repo.update("old", "google_refresh_token", "google-token")
+            return real_rotate(*args, **kwargs)
+
+        with patch("session_manager.session_store", repo), patch.object(
+            repo, "rotate", side_effect=concurrent_update_then_rotate
+        ):
+            new_id = rotate_session(Request())
+        self.assertEqual(repo.get(new_id)["google_refresh_token"], "google-token")
+        self.assertEqual(repo.get(new_id)["access_token"], "meta-token")
+
+    def test_file_rotation_preserves_update_before_lock(self):
+        class Request:
+            session = {"session_id": "old"}
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = FileSessionStore(os.path.join(directory, "sessions.json"))
+            store.set("old", {"access_token": "meta-token"})
+            real_rotate = store.rotate
+
+            def concurrent_update_then_rotate(*args, **kwargs):
+                store.set("old", {"access_token": "meta-token", "google_refresh_token": "google-token"})
+                return real_rotate(*args, **kwargs)
+
+            with patch("session_manager.session_store", store), patch.object(
+                store, "rotate", side_effect=concurrent_update_then_rotate
+            ):
+                new_id = rotate_session(Request())
+            self.assertEqual(store.get(new_id)["google_refresh_token"], "google-token")
+            self.assertEqual(store.get(new_id)["access_token"], "meta-token")
+
     def test_production_requires_firestore_backend(self):
         with self.assertRaises(SessionStoreConfigurationError):
             build_session_store_from_env({"ENVIRONMENT": "production"})
@@ -343,10 +385,10 @@ class SessionRuntimeTest(unittest.TestCase):
             def get(self, session_id):
                 return deepcopy(self.values.get(session_id, {}))
 
-            def rotate(self, old_id, new_id, data, *, reason):
+            def rotate(self, old_id, new_id, *, reason):
                 if old_id not in self.values:
                     raise SessionConflictError("inactive")
-                self.values[new_id] = deepcopy(data)
+                self.values[new_id] = deepcopy(self.values[old_id])
                 del self.values[old_id]
 
         store = Store()
