@@ -1,0 +1,12 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Phase 2A is server-owned only. Admin/server SDKs bypass rules and must
+    // be protected with IAM. Keep browser/client access closed until Firebase
+    // Auth and workspace-scoped rules are designed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

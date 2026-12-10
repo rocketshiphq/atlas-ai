@@ -1,0 +1,58 @@
+# Keep build context minimal and free of secrets, local state, and large media.
+
+# Version control
+.git
+.github
+.gitignore
+
+# Virtual environments
+venv
+.venv
+
+# Python cache and test output
+__pycache__
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+
+# Logs and runtime state (may contain OAuth tokens or secrets)
+*.log
+sessions.json
+
+# Environment and credentials (provided by the runtime)
+.env
+.env.*
+service-account-key.json
+*service-account*.json
+credentials*.json
+token*.json
+*.pem
+*.key
+
+# Uploaded media and local test assets
+uploads
+test_images
+Screenshot*.png
+
+# Local API scratch files
+cookies.txt
+test_fb_api.sh
+test_multi_placement.sh
+test_create_multi_placement.sh
+
+# Tests and review docs (not needed at runtime)
+tests
+docs
+
+# IDE / OS
+.vscode
+.idea
+*.swp
+*.swo
+.DS_Store
+Thumbs.db

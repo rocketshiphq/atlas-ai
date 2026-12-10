@@ -1,0 +1,15 @@
+{
+  "organizationName": "Example Co",
+  "supportEmail": "support@example.com",
+  "metaAppReviewed": true,
+  "publicAppOrigin": "https://atlas.example.com",
+  "metaSystemUserWorkspaceIds": [
+    "examplehq"
+  ],
+  "gcp": {
+    "project": "example-atlas",
+    "region": "us-central1",
+    "service": "atlas",
+    "metaSystemUserSecret": "atlas-meta-system-user-token"
+  }
+}

@@ -1,0 +1,28 @@
+# Third-party notices
+
+Atlas's own code is MIT licensed (see [LICENSE](LICENSE)). It bundles no third-party source code, fonts or
+images. The components below are downloaded at run or build time and keep their own licences.
+
+| Component | Use | Licence |
+| --- | --- | --- |
+| [FastAPI](https://github.com/fastapi/fastapi), [Starlette](https://github.com/encode/starlette), [Pydantic](https://github.com/pydantic/pydantic) | Web framework | MIT |
+| [Uvicorn](https://github.com/encode/uvicorn) | Local development server | BSD 3-Clause |
+| [Hypercorn](https://github.com/pgjones/hypercorn) | Production server (HTTP/2) | MIT |
+| [HTTPX](https://github.com/encode/httpx) | Meta and Google API calls | BSD 3-Clause |
+| [python-multipart](https://github.com/Kludex/python-multipart) | File uploads | Apache License 2.0 |
+| [python-dotenv](https://github.com/theskumar/python-dotenv) | Local `.env` files | BSD 3-Clause |
+| [itsdangerous](https://github.com/pallets/itsdangerous) | Signed session cookies | BSD 3-Clause |
+| [cryptography](https://github.com/pyca/cryptography) | Session and token encryption | Apache License 2.0 or BSD 3-Clause |
+| [Firebase Admin SDK for Python](https://github.com/firebase/firebase-admin-python), [Google Cloud Firestore client](https://github.com/googleapis/python-firestore) | Sessions, workspaces and launch history | Apache License 2.0 |
+| [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss) (Play CDN, loaded from `cdn.tailwindcss.com`) | Page styling | MIT |
+| [Google API client for JavaScript](https://github.com/google/google-api-javascript-client) (loaded from `apis.google.com`) | Google Drive picker | Apache License 2.0 |
+| [ImageMagick](https://imagemagick.org/) (Debian package installed in the container image) | Image processing | ImageMagick License |
+| [FFmpeg](https://ffmpeg.org/) (Debian package installed in the container image) | Video processing | LGPL 2.1 or later / GPL 2 or later, depending on the build |
+| [pytest](https://github.com/pytest-dev/pytest) | Tests | MIT |
+
+Python versions are pinned in `requirements.txt`. A container image built from `Dockerfile` contains
+ImageMagick, FFmpeg and the other Debian packages from `python:3.11-slim`, under their own licences. If you
+redistribute that image, include their notices.
+
+Meta, Facebook, Instagram and Google Drive are trademarks of their owners. They are used only to describe
+compatibility. Atlas is not affiliated with or endorsed by Meta or Google.

@@ -1,0 +1,49 @@
+# Environment variables (contains secrets)
+.env
+.env.local
+.env.*.local
+
+# SSL certificates
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+
+# Logs
+*.log
+server.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local data
+app/utils/
+
+# Uploaded media (local test assets; must never be committed)
+uploads/
+
+# Screenshots and captured images
+Screenshot*.png
+
+# Session storage (contains OAuth tokens)
+sessions.json
+
+# Local API scratch files (often contain live account IDs/tokens)
+cookies.txt
+test_fb_api.sh
+test_multi_placement.sh
+test_create_multi_placement.sh
+test_images/

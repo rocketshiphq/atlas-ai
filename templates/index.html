@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ATLAS_BRAND}} - Meta Ads Launch Console</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=biceps">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/static/styles.css?v=workspace-rail-v3">
+</head>
+<body class="bg-gray-50 min-h-screen scroll-smooth">
+    <div class="atlas-shell container mx-auto px-4 py-8 max-w-full lg:px-8 xl:px-16">
+        <!-- Header - Top Left (hidden on landing, shown in app) -->
+        <div id="app-header" class="mb-6 hidden">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800">Atlas</h1>
+                    <p class="text-gray-500 text-sm">Review creative batches and create Meta ads in bulk</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="launch-history-nav-btn" onclick="navigateTo('/launches')" class="text-sm text-gray-500 flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-blue-50 hover:text-blue-700 transition" type="button" aria-label="Launch History">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <span class="hidden sm:inline">Launch History</span>
+                        <span class="sm:hidden">History</span>
+                    </button>
+                    <button id="logout-btn" class="logout-btn text-sm text-gray-500 flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                        </svg>
+                        Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading State (shown while checking auth) -->
+        <div id="loading-section" class="py-8">
+            <div class="max-w-4xl mx-auto">
+                <!-- Skeleton header -->
+                <div class="flex items-center justify-between mb-8">
+                    <div>
+                        <div class="skeleton h-8 w-32 mb-2"></div>
+                        <div class="skeleton h-4 w-48"></div>
+                    </div>
+                    <div class="skeleton h-8 w-20 rounded-lg"></div>
+                </div>
+                <!-- Skeleton cards -->
+                <div class="flex flex-col lg:flex-row gap-6">
+                    <div class="lg:w-2/5 space-y-4">
+                        <div class="bg-white rounded-xl shadow-md p-6">
+                            <div class="skeleton h-5 w-40 mb-4"></div>
+                            <div class="skeleton h-10 w-full mb-3"></div>
+                            <div class="skeleton h-10 w-full"></div>
+                        </div>
+                        <div class="bg-white rounded-xl shadow-md p-6">
+                            <div class="skeleton h-5 w-32 mb-4"></div>
+                            <div class="skeleton h-10 w-full mb-3"></div>
+                            <div class="skeleton h-10 w-full"></div>
+                        </div>
+                    </div>
+                    <div class="flex-1">
+                        <div class="bg-white rounded-xl shadow-md p-6 h-64 flex items-center justify-center">
+                            <div class="text-center">
+                                <svg class="animate-spin h-8 w-8 mx-auto text-blue-500 mb-3" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                                <p class="text-gray-400 text-sm">Loading your account...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Login Section (hidden by default, shown only if not authenticated) -->
+        <div id="login-section" class="hidden">
+            <!-- Hero Section -->
+            <div class="bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 text-white rounded-2xl shadow-2xl overflow-hidden mb-8">
+                <div class="px-8 py-12 md:px-12 md:py-16">
+                    <!-- Badge -->
+                    <div class="inline-flex items-center bg-white/20 backdrop-blur-sm rounded-full px-4 py-1.5 mb-6">
+                        <span class="w-2 h-2 bg-green-400 rounded-full mr-2 animate-pulse"></span>
+                        <span class="text-sm font-medium">{{ATLAS_BRAND}}</span>
+                    </div>
+
+                    <!-- Headline -->
+                    <h1 class="text-3xl md:text-4xl lg:text-5xl font-bold mb-4 leading-tight">
+                        Launch Meta Ads From<br>
+                        Approved Creative Batches
+                    </h1>
+
+                    <!-- Subheadline -->
+                    <p class="text-xl md:text-2xl text-blue-100 mb-8 max-w-2xl">
+                        Atlas helps media buyers turn approved files into reviewed Meta ads,
+                        with placement-aware naming, template copying, and launch checks before anything is created.
+                    </p>
+
+                    <!-- CTA Button -->
+                    <a href="/api/meta/auth" class="inline-flex items-center bg-white text-blue-700 px-8 py-4 rounded-xl font-bold text-lg hover:bg-blue-50 transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+                        <svg class="w-6 h-6 mr-3" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+                        </svg>
+                        Connect Meta Account
+                    </a>
+
+                    <!-- Trust text -->
+                    <p class="text-blue-200 text-sm mt-4">
+                        {{ATLAS_META_APP_REVIEWED}}Requires Meta ads permissions • Ads are created only when you launch
+                    </p>
+                </div>
+            </div>
+
+            <!-- Problem/Solution Section -->
+            <div class="bg-white rounded-xl shadow-lg p-8 mb-8">
+                <div class="text-center mb-8">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-2">Built For High-Volume Creative Testing</h2>
+                    <p class="text-gray-500">The operational work that slows down Meta launch days</p>
+                </div>
+
+                <div class="grid md:grid-cols-3 gap-6 mb-10">
+                    <!-- Pain Point 1 -->
+                    <div class="bg-red-50 rounded-lg p-5 border border-red-100">
+                        <div class="text-red-500 text-3xl mb-3">😤</div>
+                        <h3 class="font-semibold text-gray-800 mb-2">Manual Uploads Are Slow</h3>
+                        <p class="text-gray-600 text-sm">Creating the same structure across many creatives means repeated uploads, naming, and template checks.</p>
+                    </div>
+
+                    <!-- Pain Point 2 -->
+                    <div class="bg-orange-50 rounded-lg p-5 border border-orange-100">
+                        <div class="text-orange-500 text-3xl mb-3">🔄</div>
+                        <h3 class="font-semibold text-gray-800 mb-2">Placement Variants Are Easy To Mix Up</h3>
+                        <p class="text-gray-600 text-sm">Reels, Stories, Feed, and square assets need clear mapping before they are sent to Meta.</p>
+                    </div>
+
+                    <!-- Pain Point 3 -->
+                    <div class="bg-yellow-50 rounded-lg p-5 border border-yellow-100">
+                        <div class="text-yellow-600 text-3xl mb-3">⏰</div>
+                        <h3 class="font-semibold text-gray-800 mb-2">Launch Mistakes Are Expensive</h3>
+                        <p class="text-gray-600 text-sm">Wrong page, wrong ad set, missing URL, or mismatched template settings can cost more than the time saved.</p>
+                    </div>
+                </div>
+
+                <!-- Arrow down -->
+                <div class="text-center mb-10">
+                    <div class="inline-flex items-center justify-center w-12 h-12 bg-blue-100 rounded-full">
+                        <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- Solution -->
+                <div class="text-center mb-8">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-2">A Safer Launch Console</h2>
+                    <p class="text-gray-500">Move from approved assets to reviewed Meta ads with fewer manual steps</p>
+                </div>
+
+                <div class="grid md:grid-cols-3 gap-6">
+                    <!-- Feature 1 -->
+                    <div class="bg-green-50 rounded-lg p-5 border border-green-100">
+                        <div class="text-green-500 text-3xl mb-3">🚀</div>
+                        <h3 class="font-semibold text-gray-800 mb-2">Batch Creative Intake</h3>
+                        <p class="text-gray-600 text-sm">Add files from your computer or Google Drive, then queue the assets you want to launch.</p>
+                    </div>
+
+                    <!-- Feature 2 -->
+                    <div class="bg-blue-50 rounded-lg p-5 border border-blue-100">
+                        <div class="text-blue-500 text-3xl mb-3">🎯</div>
+                        <h3 class="font-semibold text-gray-800 mb-2">Placement-Aware Naming</h3>
+                        <p class="text-gray-600 text-sm">Use suffixes like "ad_reel.mp4" and "ad_feed.mp4" so Atlas can group placement-specific variants.</p>
+                    </div>
+
+                    <!-- Feature 3 -->
+                    <div class="bg-purple-50 rounded-lg p-5 border border-purple-100">
+                        <div class="text-purple-500 text-3xl mb-3">🧪</div>
+                        <h3 class="font-semibold text-gray-800 mb-2">Preflight Checks</h3>
+                        <p class="text-gray-600 text-sm">Review selected account, page, template, ad set, copy, URL, and launch readiness before ads are created.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- How It Works -->
+            <div class="bg-gray-50 rounded-xl p-8 mb-8">
+                <h2 class="text-2xl font-bold text-gray-800 text-center mb-8">How It Works</h2>
+
+                <div class="flex flex-col md:flex-row items-center justify-center gap-4 md:gap-8">
+                    <!-- Step 1 -->
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold text-lg">1</div>
+                        <div>
+                            <div class="font-semibold text-gray-800">Connect</div>
+                            <div class="text-sm text-gray-500">Authorize the Meta account you manage</div>
+                        </div>
+                    </div>
+
+                    <div class="hidden md:block text-gray-300 text-2xl">→</div>
+
+                    <!-- Step 2 -->
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold text-lg">2</div>
+                        <div>
+                            <div class="font-semibold text-gray-800">Prepare</div>
+                            <div class="text-sm text-gray-500">Choose assets, template, page, and ad set</div>
+                        </div>
+                    </div>
+
+                    <div class="hidden md:block text-gray-300 text-2xl">→</div>
+
+                    <!-- Step 3 -->
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold text-lg">3</div>
+                        <div>
+                            <div class="font-semibold text-gray-800">Review</div>
+                            <div class="text-sm text-gray-500">Check the launch plan before creating ads</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Final CTA -->
+            <div class="bg-white rounded-xl shadow-lg p-8 text-center">
+                <h2 class="text-2xl font-bold text-gray-800 mb-3">Ready To Prepare A Meta Launch?</h2>
+                <p class="text-gray-500 mb-6 max-w-xl mx-auto">Atlas is available{{ATLAS_THROUGH_ORGANIZATION}} for teams that already have approved creative, template ads, and Meta account access.</p>
+
+                <a href="/api/meta/auth" class="inline-flex items-center bg-blue-600 text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-blue-700 transition-all shadow-lg hover:shadow-xl">
+                    <svg class="w-6 h-6 mr-3" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+                    </svg>
+                    Connect Meta Account
+                </a>
+
+                <p class="text-gray-400 text-sm mt-4">Atlas requests Meta ads permissions to read structure and create ads after your explicit launch action.</p>
+                <div class="mt-5 flex flex-wrap items-center justify-center gap-4 text-sm text-gray-500">
+                    <a class="hover:text-blue-700" href="/privacy">Privacy</a>
+                    <a class="hover:text-blue-700" href="/security">Security</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Authenticated commercial states that do not have product access. -->
+        <div id="commercial-section" class="hidden max-w-2xl mx-auto">
+            <div class="bg-white rounded-2xl shadow-lg border border-gray-200 p-8">
+                <div class="w-12 h-12 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center mb-5" aria-hidden="true">$</div>
+                <h1 id="commercial-state-title" class="text-2xl font-bold text-gray-900">Checking workspace access</h1>
+                <p id="commercial-state-message" class="mt-3 text-gray-600" aria-live="polite">Atlas is confirming your workspace status.</p>
+                <p class="mt-3 text-sm text-gray-500">{{ATLAS_SUPPORT_LINE}}</p>
+                <div class="mt-6 flex flex-wrap items-end gap-3">
+                    <button type="button" class="logout-btn px-4 py-2 text-gray-600 hover:text-gray-900">Logout</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main App -->
+        <div id="app-section" class="hidden">
+            <!-- Main Layout: Left (Settings/Queue) | Resizer | Right (Upload Hero) -->
+            <div id="main-container" class="flex flex-col lg:flex-row gap-4 mb-6">
+                <!-- LEFT COLUMN: Settings View OR Queue View -->
+                <div id="left-panel" class="w-full lg:w-[40%] lg:min-w-[300px] lg:max-w-[60%]">
+                    <!-- Settings View (default) -->
+                    <div id="settings-view" class="space-y-6">
+                        <!-- Workspace Access -->
+                        <div id="workspace-access-card" class="settings-card bg-white rounded-xl shadow-md p-6">
+                            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                <div>
+                                    <h2 class="section-header text-lg font-semibold text-gray-700 mb-2">
+                                        <svg class="section-header-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m9-5.13a4 4 0 11-8 0 4 4 0 018 0zm6 4a3 3 0 11-6 0 3 3 0 016 0zM7 13a3 3 0 100-6 3 3 0 000 6z"/>
+                                        </svg>
+                                        Workspace
+                                    </h2>
+                                    <p id="workspace-access-summary" class="text-sm text-gray-600">Checking workspace access...</p>
+                                    <p id="workspace-current-user" class="text-xs text-gray-500 mt-1"></p>
+                                </div>
+                                <div class="flex flex-wrap gap-2 text-xs">
+                                    <span id="workspace-role-badge" class="px-2 py-1 rounded bg-gray-100 text-gray-700">Role</span>
+                                    <span id="workspace-seat-badge" class="px-2 py-1 rounded bg-gray-100 text-gray-700">Seats</span>
+                                </div>
+                            </div>
+
+                            <div id="workspace-admin-panel" class="hidden mt-5 border-t border-gray-200 pt-5">
+                                <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                                    <div>
+                                        <h3 class="text-sm font-semibold text-gray-700">Members</h3>
+                                        <p id="workspace-admin-note" class="text-xs text-gray-500 mt-1">Invite users by Meta user ID and choose their Atlas role.</p>
+                                    </div>
+                                </div>
+
+                                <div id="workspace-member-form" class="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_1fr_120px_auto] gap-3">
+                                    <input id="workspace-member-id" type="text" placeholder="Meta user ID" class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                                    <input id="workspace-member-name" type="text" placeholder="Name" class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                                    <select id="workspace-member-role" class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                                        <option value="operator">Operator</option>
+                                        <option value="admin">Admin</option>
+                                        <option value="viewer">Viewer</option>
+                                        <option value="owner">Owner</option>
+                                    </select>
+                                    <button id="workspace-member-save" type="button" class="px-4 py-2 bg-gray-900 text-white text-sm font-medium rounded-lg hover:bg-gray-800">Save</button>
+                                </div>
+
+                                <div id="workspace-members-list" class="mt-4 divide-y divide-gray-100 border border-gray-200 rounded-lg overflow-hidden"></div>
+                            </div>
+                        </div>
+
+                        <!-- Account Selection - Compact Stacked -->
+                        <div id="account-selection" class="settings-card bg-white rounded-xl shadow-md p-6">
+                        <h2 class="section-header text-lg font-semibold text-gray-700 mb-4">
+                            <svg class="section-header-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                            </svg>
+                            Ad Account
+                        </h2>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-2">Ad Account</label>
+                            <div class="search-select" id="account-search-select">
+                                <input type="text" class="search-select-input" placeholder="Search accounts..." readonly>
+                                <div class="search-select-dropdown">
+                                    <input type="text" class="search-select-search" placeholder="Type to search...">
+                                    <div class="search-select-options"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Upload Settings -->
+                    <div id="settings-section" class="settings-card bg-white rounded-xl shadow-md p-6">
+                        <h2 class="section-header text-lg font-semibold text-gray-700 mb-4">
+                            <svg class="section-header-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                            </svg>
+                            Upload Settings
+                        </h2>
+
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-600 mb-2">Template Ad</label>
+                                <div class="search-select" id="template-search-select">
+                                    <input type="text" class="search-select-input" placeholder="Search ads..." readonly>
+                                    <div class="search-select-dropdown">
+                                        <input type="text" class="search-select-search" placeholder="Type to search...">
+                                        <div class="search-select-options"></div>
+                                    </div>
+                                </div>
+                                <p class="text-xs text-gray-500 mt-1">Select an existing ad to copy settings from</p>
+                            </div>
+
+                            <!-- Page Confirmation (shown after template is selected and page detected) -->
+                            <div id="page-confirmation-section" class="hidden">
+                                <label class="block text-sm font-medium text-gray-600 mb-2">Publishing to</label>
+                                <div class="flex items-center justify-between p-3 bg-green-50 border border-green-200 rounded-lg">
+                                    <div class="flex items-center gap-2">
+                                        <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                        </svg>
+                                        <span id="confirmed-page-name" class="font-medium text-gray-800">Page Name</span>
+                                    </div>
+                                    <button type="button" id="change-page-btn" class="text-sm text-blue-600 hover:text-blue-700 font-medium">
+                                        Change
+                                    </button>
+                                </div>
+                                <p class="text-xs text-gray-500 mt-1">Detected from template ad</p>
+                            </div>
+
+                            <!-- Page Loading (shown while detecting page from template) -->
+                            <div id="page-loading-section" class="hidden">
+                                <label class="block text-sm font-medium text-gray-600 mb-2">Publishing to</label>
+                                <div class="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                                    <div class="flex items-center gap-2">
+                                        <svg class="w-4 h-4 text-blue-600 animate-spin" fill="none" viewBox="0 0 24 24">
+                                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                        </svg>
+                                        <span class="text-sm text-blue-700">Detecting page...</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Page Fallback Dropdown (shown when page can't be detected or user clicks Change) -->
+                            <div id="page-fallback-section" class="hidden">
+                                <label class="block text-sm font-medium text-gray-600 mb-2">Facebook Page</label>
+                                <p id="page-fallback-warning" class="text-xs text-amber-600 mb-2 hidden"></p>
+                                <div class="search-select" id="page-search-select">
+                                    <input type="text" class="search-select-input" placeholder="Search pages..." readonly>
+                                    <div class="search-select-dropdown">
+                                        <input type="text" class="search-select-search" placeholder="Type to search...">
+                                        <div class="search-select-options"></div>
+                                    </div>
+                                </div>
+                                <p class="text-xs text-gray-500 mt-1">
+                                    Page not listed? <button type="button" id="add-page-by-id-btn" class="text-blue-600 hover:text-blue-700 underline">Add by ID</button>
+                                </p>
+                            </div>
+
+                            <!-- Page Prompt (shown before template is selected) -->
+                            <div id="page-prompt-section">
+                                <label class="block text-sm font-medium text-gray-600 mb-2">Publishing to</label>
+                                <div class="p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                                    <p class="text-sm text-gray-500 italic">Select a template ad to auto-detect the page</p>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-600 mb-2">Target Ad Set</label>
+                                <div id="existing-adset-section">
+                                    <div class="search-select" id="adset-search-select">
+                                        <input type="text" class="search-select-input" placeholder="Search ad sets..." readonly>
+                                        <div class="search-select-dropdown">
+                                            <input type="text" class="search-select-search" placeholder="Type to search...">
+                                            <div class="search-select-options"></div>
+                                        </div>
+                                    </div>
+                                    <p class="text-xs text-gray-500 mt-1">Where new ads will be created</p>
+                                    <div class="flex gap-2 mt-3">
+                                        <button type="button" id="show-create-adset-btn" class="create-link text-xs font-medium text-blue-600 hover:text-blue-700">
+                                            + New ad set
+                                        </button>
+                                        <button type="button" id="show-create-campaign-btn" class="create-link text-xs font-medium text-blue-600 hover:text-blue-700">
+                                            + New campaign
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Create New Ad Set Form (hidden by default) -->
+                                <div id="create-adset-section" class="hidden mt-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                                    <div class="flex justify-between items-center mb-3">
+                                        <span class="text-sm font-medium text-gray-700">Create New Ad Set</span>
+                                        <button type="button" id="cancel-create-adset-btn" class="text-xs text-gray-500 hover:text-gray-700">Cancel</button>
+                                    </div>
+
+                                    <div class="space-y-3">
+                                        <div>
+                                            <label class="block text-xs text-gray-600 mb-1">Copy settings from</label>
+                                            <div class="search-select" id="template-adset-select">
+                                                <input type="text" class="search-select-input text-sm" placeholder="Select template ad set..." readonly>
+                                                <div class="search-select-dropdown">
+                                                    <input type="text" class="search-select-search" placeholder="Type to search...">
+                                                    <div class="search-select-options"></div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-xs text-gray-600 mb-1">Create in campaign</label>
+                                            <div class="search-select" id="create-adset-campaign-select">
+                                                <input type="text" class="search-select-input text-sm" placeholder="Select campaign..." readonly>
+                                                <div class="search-select-dropdown">
+                                                    <input type="text" class="search-select-search" placeholder="Type to search...">
+                                                    <div class="search-select-options"></div>
+                                                </div>
+                                            </div>
+                                            <p class="text-xs text-gray-400 mt-1">Auto-selects template's campaign, or choose a different one</p>
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-xs text-gray-600 mb-1">Ad set name</label>
+                                            <input type="text" id="new-adset-name" class="w-full text-sm px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500" placeholder="Enter ad set name...">
+                                        </div>
+
+                                        <!-- Dynamic Creative Toggle -->
+                                        <div class="flex items-center gap-2 p-2 bg-blue-50 rounded-lg border border-blue-200">
+                                            <input type="checkbox" id="new-adset-dynamic-creative" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                                            <label for="new-adset-dynamic-creative" class="text-xs text-gray-700 cursor-pointer">
+                                                <span class="font-medium">Enable Dynamic Creative</span>
+                                                <span class="text-gray-500 block">Required for uploading multiple images/videos as one ad</span>
+                                            </label>
+                                        </div>
+
+                                        <button type="button" id="create-adset-btn" class="w-full bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700 transition">
+                                            Create Ad Set
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Create New Campaign + Ad Set Form (hidden by default) -->
+                                <div id="create-campaign-section" class="hidden mt-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                                    <div class="flex justify-between items-center mb-3">
+                                        <span class="text-sm font-medium text-gray-700">Create New Campaign + Ad Set</span>
+                                        <button type="button" id="cancel-create-campaign-btn" class="text-xs text-gray-500 hover:text-gray-700">Cancel</button>
+                                    </div>
+
+                                    <div class="space-y-3">
+                                        <div>
+                                            <label class="block text-xs text-gray-600 mb-1">Copy campaign settings from</label>
+                                            <div class="search-select" id="template-campaign-select">
+                                                <input type="text" class="search-select-input text-sm" placeholder="Select template campaign..." readonly>
+                                                <div class="search-select-dropdown">
+                                                    <input type="text" class="search-select-search" placeholder="Type to search...">
+                                                    <div class="search-select-options"></div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-xs text-gray-600 mb-1">Campaign name</label>
+                                            <input type="text" id="new-campaign-name" class="w-full text-sm px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500" placeholder="Enter campaign name...">
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-xs text-gray-600 mb-1">Optimization</label>
+                                            <select id="new-campaign-optimization" class="w-full text-sm px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500">
+                                                <option value="COPY">Copy template optimization</option>
+                                                <option value="APP_INSTALLS">App installs (automatic bidding)</option>
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <label class="flex items-center gap-2 text-xs text-gray-700">
+                                                <input type="checkbox" id="new-campaign-override-app">
+                                                Promote a different iOS app (Purchase optimization)
+                                            </label>
+                                            <div id="new-campaign-app-fields" class="hidden space-y-2 mt-2">
+                                                <label class="block text-xs text-gray-600">Target Meta app ID
+                                                    <input type="text" id="new-campaign-application-id" inputmode="numeric" class="w-full text-sm px-3 py-2 border border-gray-300 rounded-lg">
+                                                </label>
+                                                <label class="block text-xs text-gray-600">Target App Store URL
+                                                    <input type="url" id="new-campaign-store-url" placeholder="https://apps.apple.com/app/id123456789" class="w-full text-sm px-3 py-2 border border-gray-300 rounded-lg">
+                                                </label>
+                                                <p class="text-xs text-gray-500">Copies the template's conversion optimization and targeting for the selected app. The new campaign stays paused for review.</p>
+                                            </div>
+                                        </div>
+
+                                        <div id="new-campaign-budget-row" class="hidden">
+                                            <label id="new-campaign-budget-label" class="block text-xs text-gray-600 mb-1">Daily budget (account currency)</label>
+                                            <input type="number" id="new-campaign-daily-budget" min="1" step="1" value="20" class="w-full text-sm px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500">
+                                        </div>
+
+                                        <div class="border-t border-gray-200 pt-3">
+                                            <label class="block text-xs text-gray-600 mb-1">Copy ad set settings from</label>
+                                            <div class="search-select" id="campaign-adset-template-select">
+                                                <input type="text" class="search-select-input text-sm" placeholder="Select template ad set..." readonly>
+                                                <div class="search-select-dropdown">
+                                                    <input type="text" class="search-select-search" placeholder="Type to search...">
+                                                    <div class="search-select-options"></div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-xs text-gray-600 mb-1">Ad set name</label>
+                                            <input type="text" id="new-campaign-adset-name" class="w-full text-sm px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500" placeholder="Enter ad set name...">
+                                        </div>
+
+                                        <!-- Dynamic Creative Toggle -->
+                                        <div class="flex items-center gap-2 p-2 bg-blue-50 rounded-lg border border-blue-200">
+                                            <input type="checkbox" id="new-campaign-dynamic-creative" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                                            <label for="new-campaign-dynamic-creative" class="text-xs text-gray-700 cursor-pointer">
+                                                <span class="font-medium">Enable Dynamic Creative</span>
+                                                <span class="text-gray-500 block">Required for uploading multiple images/videos as one ad</span>
+                                            </label>
+                                        </div>
+
+                                        <button type="button" id="create-campaign-btn" class="w-full bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700 transition">
+                                            Create Campaign + Ad Set
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Info about template -->
+                        <div class="border-t border-gray-200 pt-4 mt-4">
+                            <p class="text-sm text-gray-500">Ad copy (primary text, headline, CTA, link) will be copied from the selected template ad.</p>
+                        </div>
+
+                        <!-- Dynamic Ad Mode -->
+                        <div class="border-t border-gray-200 pt-4 mt-4">
+                            <label class="flex items-center gap-3 cursor-pointer p-3 bg-blue-50 rounded-lg border border-blue-200 hover:bg-blue-100 transition">
+                                <input type="checkbox" id="createDynamicAd" class="w-5 h-5 text-blue-600 rounded focus:ring-blue-500" onchange="toggleDynamicMode()">
+                                <div>
+                                    <span class="font-medium text-gray-700">Create as Dynamic Ad</span>
+                                    <p class="text-xs text-gray-500">Combine all uploads into one ad with multiple variations for automatic testing</p>
+                                </div>
+                            </label>
+
+                            <!-- Combination Counter (hidden by default) -->
+                            <div id="combinationCounter" class="hidden mt-4 p-4 combination-counter rounded-xl">
+                                <div class="flex items-center justify-between relative">
+                                    <div>
+                                        <p class="text-xs font-medium text-green-700 uppercase tracking-wide mb-1">Facebook will test</p>
+                                        <div class="flex items-baseline gap-2">
+                                            <span id="combinationCount" class="combination-number">0</span>
+                                            <span class="text-sm font-medium text-green-700">combinations</span>
+                                        </div>
+                                    </div>
+                                    <div class="text-right">
+                                        <span id="assetCount" class="inline-flex items-center px-3 py-1.5 bg-white/60 backdrop-blur-sm rounded-full text-sm font-medium text-green-700 shadow-sm">
+                                            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H4a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                                            </svg>
+                                            0 assets
+                                        </span>
+                                    </div>
+                                </div>
+                                <p class="text-xs text-green-600 mt-2">Meta will automatically optimize for best performers</p>
+                            </div>
+
+                            <!-- Dynamic Ad Copy Fields (hidden by default) -->
+                            <div id="dynamicAdCopySection" class="hidden mt-4 space-y-4">
+                                <!-- Info note -->
+                                <p class="text-xs text-gray-500 italic bg-gray-50 p-2 rounded">Leave fields blank to use values from template ad. Add multiple variations for Facebook to test different combinations.</p>
+
+                                <!-- Headlines -->
+                                <div>
+                                    <div class="flex justify-between items-center mb-2">
+                                        <label class="block text-sm font-medium text-gray-600">Headlines <span class="text-gray-400 text-xs">(optional)</span> <span id="headlineCount" class="text-gray-400">(0/5)</span></label>
+                                        <button type="button" id="addHeadlineBtn" onclick="addHeadlineField()" class="text-xs bg-green-500 text-white px-3 py-1 rounded hover:bg-green-600 transition">+ Add Headline</button>
+                                    </div>
+                                    <div id="headlinesContainer" class="space-y-2">
+                                        <div class="headline-field flex gap-2">
+                                            <input type="text" class="headline-input flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-blue-500" placeholder="Leave blank to use template headline" oninput="updateCombinationCount()">
+                                            <button type="button" class="remove-field-btn hidden bg-red-500 text-white px-3 py-2 rounded-lg hover:bg-red-600 transition" onclick="removeField(this, 'headline')">×</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Primary Texts -->
+                                <div>
+                                    <div class="flex justify-between items-center mb-2">
+                                        <label class="block text-sm font-medium text-gray-600">Primary Texts <span class="text-gray-400 text-xs">(optional)</span> <span id="primaryTextCount" class="text-gray-400">(0/5)</span></label>
+                                        <button type="button" id="addPrimaryTextBtn" onclick="addPrimaryTextField()" class="text-xs bg-green-500 text-white px-3 py-1 rounded hover:bg-green-600 transition">+ Add Primary Text</button>
+                                    </div>
+                                    <div id="primaryTextsContainer" class="space-y-2">
+                                        <div class="primary-text-field flex gap-2">
+                                            <textarea class="primary-text-input flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-blue-500 min-h-[80px] resize-y" placeholder="Leave blank to use template primary text" oninput="updateCombinationCount()"></textarea>
+                                            <button type="button" class="remove-field-btn hidden bg-red-500 text-white px-3 py-2 rounded-lg hover:bg-red-600 transition self-start" onclick="removeField(this, 'primaryText')">×</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Web Link -->
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-600 mb-2">Web Link <span class="text-gray-400 text-xs">(optional)</span></label>
+                                    <input type="text" id="dynamicWebLink" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-blue-500" placeholder="Leave blank to use template link">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Upload History Section -->
+                    <div id="upload-history-section" class="settings-card bg-white rounded-xl shadow-md p-4 hidden">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="section-header text-sm font-semibold text-gray-600">
+                                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                </svg>
+                                Recent Uploads
+                            </h3>
+                        </div>
+                        <div id="upload-history-list" class="space-y-1">
+                            <!-- History items rendered here -->
+                        </div>
+                    </div>
+                    </div><!-- End Settings View -->
+
+                    <!-- Queue View (shown when files in queue) -->
+                    <div id="queue-view" class="hidden">
+                        <div class="settings-card bg-white rounded-xl shadow-md p-6">
+                            <!-- Header with back button -->
+                            <div class="flex justify-between items-center mb-4">
+                                <button onclick="showSettingsView()" class="text-gray-500 hover:text-gray-700 flex items-center text-sm">
+                                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                                    </svg>
+                                    Home
+                                </button>
+                                <div class="flex items-center space-x-2">
+                                    <button id="upload-all-btn" class="btn-primary bg-green-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-green-700 text-sm">
+                                        Upload All
+                                    </button>
+                                    <button id="clear-queue-btn" class="btn-secondary bg-gray-200 text-gray-700 px-3 py-2 rounded-lg font-semibold hover:bg-gray-300 text-sm hidden">
+                                        Clear
+                                    </button>
+                                    <button id="clear-results-btn" class="bg-gray-200 text-gray-700 px-3 py-2 rounded-lg font-semibold hover:bg-gray-300 transition text-sm hidden">
+                                        Clear Results
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Launch Review -->
+                            <div id="launch-review-panel" class="mb-4 p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                                <div class="flex items-center justify-between gap-3 mb-3">
+                                    <h3 class="section-header text-sm font-semibold text-gray-700">
+                                        <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-6a2 2 0 012-2h8M9 17H5a2 2 0 01-2-2V5a2 2 0 012-2h6a2 2 0 012 2v4m-4 8l4 4m0 0l4-4m-4 4V9"/>
+                                        </svg>
+                                        Launch Review
+                                    </h3>
+                                </div>
+                                <div id="launch-review-content">
+                                    <!-- Launch review summary rendered here -->
+                                </div>
+                            </div>
+
+                            <!-- Tab Navigation -->
+                            <div class="flex border-b border-gray-200 mb-4">
+                                <button id="queue-tab-btn" onclick="switchQueueTab('queue')" class="queue-tab active px-4 py-2 text-sm font-medium border-b-2 border-blue-600 text-blue-600 -mb-px">
+                                    Queue
+                                    <span id="queue-tab-badge" class="ml-1.5 bg-blue-100 text-blue-800 text-xs font-medium px-1.5 py-0.5 rounded-full">0</span>
+                                </button>
+                                <button id="results-tab-btn" onclick="switchQueueTab('results')" class="queue-tab px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 -mb-px">
+                                    Results
+                                    <span id="results-tab-badge" class="ml-1.5 bg-gray-100 text-gray-600 text-xs font-medium px-1.5 py-0.5 rounded-full">0</span>
+                                </button>
+                            </div>
+
+                            <!-- Queue Items List -->
+                            <div id="queue-items" class="space-y-2 max-h-[55vh] overflow-y-auto">
+                                <!-- Queue items will be rendered here -->
+                            </div>
+
+                            <!-- Empty state for Results tab -->
+                            <div id="results-empty-state" class="hidden text-center py-12">
+                                <div class="w-16 h-16 mx-auto bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                                    <svg class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                    </svg>
+                                </div>
+                                <p class="text-gray-600 font-medium mb-1">No upload results yet</p>
+                                <p class="text-gray-400 text-sm">Your upload history will appear here</p>
+                                <button onclick="switchQueueTab('queue')" class="mt-4 text-sm text-blue-600 hover:text-blue-700 font-medium">
+                                    ← Go to Queue
+                                </button>
+                            </div>
+                        </div>
+                    </div><!-- End Queue View -->
+
+                    <!-- Launch History View -->
+                    <div id="launch-history-view" class="hidden">
+                        <div class="settings-card bg-white rounded-xl shadow-md p-6">
+                            <div id="launch-history-list-view">
+                                <div class="flex items-center justify-between mb-4 gap-3">
+                                    <button onclick="showSettingsView()" class="text-gray-500 hover:text-gray-700 flex items-center text-sm flex-shrink-0">
+                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                                        </svg>
+                                        Home
+                                    </button>
+                                    <button id="launch-history-refresh-btn" onclick="refreshLaunchHistory()" class="btn-secondary bg-gray-100 text-gray-700 px-3 py-2 rounded-lg font-semibold hover:bg-gray-200 text-sm inline-flex items-center gap-2 flex-shrink-0" type="button" title="Refresh launch history" aria-label="Refresh launch history">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                                        </svg>
+                                        <span>Refresh</span>
+                                    </button>
+                                </div>
+
+                                <div class="flex items-start justify-between gap-3 mb-4">
+                                    <div>
+                                        <h2 id="launch-history-title" tabindex="-1" class="section-header text-lg font-semibold text-gray-700">
+                                            <svg class="section-header-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                            </svg>
+                                            Launch History
+                                        </h2>
+                                        <p class="text-sm text-gray-500 mt-1">Recent recorded launches, Meta IDs, and item-level results</p>
+                                    </div>
+                                </div>
+
+                                <div id="launch-history-inline-message" class="hidden mb-4" aria-live="polite"></div>
+                                <div id="launch-history-list" class="space-y-3" aria-live="polite" aria-busy="false">
+                                    <!-- API-backed launch rows render here -->
+                                </div>
+                            </div>
+
+                            <div id="launch-history-detail-view" class="hidden">
+                                <div class="flex items-center justify-between mb-4 gap-3">
+                                    <button onclick="showLaunchHistoryList({ focusReturn: true })" class="text-gray-500 hover:text-gray-700 flex items-center text-sm flex-shrink-0" type="button">
+                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                                        </svg>
+                                        Back to launch history
+                                    </button>
+                                    <a id="launch-history-export-link" href="#" class="btn-secondary bg-gray-100 text-gray-700 px-3 py-2 rounded-lg font-semibold hover:bg-gray-200 text-sm flex items-center gap-2 hidden">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                        </svg>
+                                        Export CSV
+                                    </a>
+                                </div>
+                                <div id="launch-history-detail" class="space-y-4" tabindex="-1" aria-live="polite" aria-busy="false">
+                                    <!-- Selected launch detail renders here -->
+                                </div>
+                            </div>
+                        </div>
+                    </div><!-- End Launch History View -->
+
+                </div><!-- End LEFT COLUMN -->
+
+                <!-- RESIZE HANDLE (desktop only) -->
+                <div id="resize-handle" class="hidden lg:flex items-center justify-center w-2 cursor-col-resize hover:bg-blue-100 active:bg-blue-200 transition-colors rounded">
+                    <div class="w-1 h-8 bg-gray-300 rounded-full"></div>
+                </div>
+
+                <!-- RIGHT COLUMN: Upload Creatives (Hero) -->
+                <div id="right-panel" class="flex-1 lg:min-w-[300px]">
+                    <div id="upload-section" class="settings-card bg-white rounded-xl shadow-md p-6 h-full">
+                        <h2 class="section-header text-lg font-semibold text-gray-700 mb-4">
+                            <svg class="section-header-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                            </svg>
+                            Upload Creatives
+                        </h2>
+
+                        <!-- Drop Zone for local files -->
+                        <div id="drop-zone" class="drop-zone rounded-xl p-12 text-center cursor-pointer mb-4">
+                            <div class="text-blue-400 mb-4 drop-zone-icon">
+                                <svg class="w-16 h-16 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                                </svg>
+                            </div>
+                            <p class="text-gray-700 mb-1 text-lg font-medium">Drag & drop files here</p>
+                            <p class="text-sm text-gray-500 mb-3">or click to browse</p>
+                            <p class="text-xs text-gray-400">Supports MP4, MOV, JPG, PNG • Max 10 files for Dynamic Ads</p>
+                            <input type="file" id="file-input" multiple accept="image/*,video/*" class="hidden">
+                        </div>
+
+                        <!-- Queue Indicator (shown when items in queue) -->
+                        <div id="queue-indicator" class="hidden mb-4">
+                            <button onclick="navigateTo('/queue')" class="w-full flex items-center justify-between p-3 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition group">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+                                    <span id="queue-indicator-text" class="text-sm font-medium text-blue-700">0 items in queue</span>
+                                </div>
+                                <div class="flex items-center gap-1 text-blue-600 group-hover:text-blue-700">
+                                    <span class="text-sm font-medium">View Queue</span>
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                                    </svg>
+                                </div>
+                            </button>
+                        </div>
+
+                        <!-- Google Drive Section -->
+                        <div id="drive-section">
+                            <!-- Not Connected State (shown by default, updated quickly by checkGoogleAuthStatus) -->
+                            <div id="drive-not-connected">
+                                <a href="/api/google/auth" class="drive-btn w-full inline-flex items-center justify-center bg-white border-2 border-gray-200 text-gray-700 px-6 py-3.5 rounded-xl font-medium">
+                                    <svg class="w-5 h-5 mr-2" viewBox="0 0 24 24">
+                                        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                                        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                                        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                                        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                                    </svg>
+                                    Connect Google Drive
+                                </a>
+                            </div>
+
+                            <!-- Expired State -->
+                            <div id="drive-expired" class="hidden">
+                                <a href="/api/google/auth" class="w-full inline-flex items-center justify-center bg-amber-50 border-2 border-amber-300 text-amber-700 px-6 py-3 rounded-lg font-medium hover:bg-amber-100 transition">
+                                    <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+                                    </svg>
+                                    Session Expired - Reconnect Google Drive
+                                </a>
+                            </div>
+
+                            <!-- Connected State -->
+                            <div id="drive-connected" class="hidden">
+                                <button id="open-picker-btn" class="btn-primary w-full bg-blue-600 text-white px-6 py-3.5 rounded-xl font-medium hover:bg-blue-700 flex items-center justify-center">
+                                    <svg class="w-5 h-5 mr-2" viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M7.71 3.5L1.15 15l3.43 6 6.56-11.5-3.43-6zm9.58 0l-6.56 11.5 3.43 6 6.56-11.5-3.43-6zm-5.72 10l-3.43 6h13.72l3.43-6H11.57z"/>
+                                    </svg>
+                                    Select from Google Drive
+                                </button>
+                                <div class="flex items-center justify-between mt-2 text-sm">
+                                    <span class="text-green-600 flex items-center">
+                                        <svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                                        </svg>
+                                        Connected
+                                    </span>
+                                    <button id="disconnect-drive" class="text-gray-500 hover:text-red-600">Disconnect</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div><!-- End RIGHT COLUMN -->
+            </div><!-- End Main Layout -->
+
+            <!-- Logout -->
+            <div class="text-center mt-6">
+                <button class="logout-btn text-gray-500 hover:text-gray-700 text-sm">
+                    Logout
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Folder Browser Modal -->
+    <div id="folder-browser-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center">
+        <div class="bg-white rounded-lg shadow-xl max-w-5xl w-full mx-4 max-h-[80vh] flex flex-col">
+            <!-- Modal Header -->
+            <div class="p-4 border-b border-gray-200">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-semibold text-gray-800">Browse Google Drive</h3>
+                    <button onclick="closeFolderBrowser()" class="text-gray-400 hover:text-gray-600">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Main Content: Sidebar + Folder List -->
+            <div class="flex flex-1 overflow-hidden">
+                <!-- Sidebar: Recent Folders -->
+                <div id="recent-folders-sidebar" class="w-52 border-r border-gray-200 bg-gray-50 flex-shrink-0 overflow-y-auto hidden">
+                    <div class="p-3">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Recent</span>
+                            <button onclick="clearRecentFolders()" class="text-xs text-gray-400 hover:text-red-500" title="Clear recent">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <div id="recent-folders-list" class="space-y-0.5">
+                            <!-- Recent folder items rendered here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Content Area -->
+                <div class="flex-1 flex flex-col overflow-hidden">
+                    <!-- Search Box + Type Filter -->
+                    <div class="p-4 border-b border-gray-100">
+                        <div class="flex gap-2">
+                            <!-- Search Input -->
+                            <div class="relative flex-1">
+                                <input type="text" id="folder-search" placeholder="Search folders and files..."
+                                       class="w-full px-4 py-2 pl-10 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                                <svg class="w-5 h-5 text-gray-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                </svg>
+                                <!-- Clear Search Button -->
+                                <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-3 top-2.5 text-gray-400 hover:text-gray-600">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <!-- Type Filter Dropdown -->
+                            <div class="relative">
+                                <button id="type-filter-btn" onclick="toggleTypeFilterDropdown()"
+                                        class="flex items-center gap-2 px-3 py-2 border border-gray-300 rounded-lg bg-white hover:bg-gray-50 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                                    <span id="type-filter-icon" class="w-5 h-5 text-gray-500">
+                                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"/>
+                                        </svg>
+                                    </span>
+                                    <span id="type-filter-label" class="text-sm text-gray-700">Type</span>
+                                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                    </svg>
+                                </button>
+                                <!-- Dropdown Menu -->
+                                <div id="type-filter-dropdown" class="hidden absolute right-0 mt-1 w-40 bg-white border border-gray-200 rounded-lg shadow-lg z-50">
+                                    <div class="py-1">
+                                        <button onclick="setTypeFilter('all')" class="type-filter-option w-full flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" data-type="all">
+                                            <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"/>
+                                            </svg>
+                                            <span>All types</span>
+                                        </button>
+                                        <button onclick="setTypeFilter('folder')" class="type-filter-option w-full flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" data-type="folder">
+                                            <svg class="w-5 h-5 text-yellow-500" fill="currentColor" viewBox="0 0 20 20">
+                                                <path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/>
+                                            </svg>
+                                            <span>Folders</span>
+                                        </button>
+                                        <button onclick="setTypeFilter('video')" class="type-filter-option w-full flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" data-type="video">
+                                            <svg class="w-5 h-5 text-purple-500" fill="currentColor" viewBox="0 0 20 20">
+                                                <path d="M2 6a2 2 0 012-2h6a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V6zm12.553 1.106A1 1 0 0014 8v4a1 1 0 00.553.894l2 1A1 1 0 0018 13V7a1 1 0 00-1.447-.894l-2 1z"/>
+                                            </svg>
+                                            <span>Videos</span>
+                                        </button>
+                                        <button onclick="setTypeFilter('image')" class="type-filter-option w-full flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" data-type="image">
+                                            <svg class="w-5 h-5 text-green-500" fill="currentColor" viewBox="0 0 20 20">
+                                                <path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clip-rule="evenodd"/>
+                                            </svg>
+                                            <span>Images</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Active Filters Row (scope pill + type pill) -->
+                        <div id="active-filters" class="flex flex-wrap gap-2 mt-2 hidden">
+                            <!-- Search Scope Pill (shown when searching in a subfolder) -->
+                            <div id="search-scope-pill" class="hidden">
+                                <span class="inline-flex items-center px-3 py-1 rounded-full text-sm bg-blue-100 text-blue-800">
+                                    <svg class="w-4 h-4 mr-1.5" fill="currentColor" viewBox="0 0 20 20">
+                                        <path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/>
+                                    </svg>
+                                    <span id="search-scope-folder-name" class="max-w-[150px] truncate"></span>
+                                    <button onclick="removeSearchScopeFilter()" class="ml-1.5 hover:text-blue-900" title="Search all of Drive">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                                        </svg>
+                                    </button>
+                                </span>
+                            </div>
+                            <!-- Type Filter Pill (shown when type filter is active) -->
+                            <div id="type-filter-pill" class="hidden">
+                                <span class="inline-flex items-center px-3 py-1 rounded-full text-sm bg-purple-100 text-purple-800">
+                                    <span id="type-filter-pill-icon" class="w-4 h-4 mr-1.5"></span>
+                                    <span id="type-filter-pill-label"></span>
+                                    <button onclick="setTypeFilter('all')" class="ml-1.5 hover:text-purple-900" title="Clear type filter">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                                        </svg>
+                                    </button>
+                                </span>
+                            </div>
+                        </div>
+                        <!-- Breadcrumb Path with Result Count -->
+                        <div class="flex items-center justify-between mt-2">
+                            <div id="folder-path" class="text-sm text-gray-600 flex flex-wrap gap-1"></div>
+                            <div id="search-result-count" class="hidden text-xs text-blue-600 font-medium"></div>
+                        </div>
+                    </div>
+
+                    <!-- Folder List -->
+                    <div id="folder-list" class="flex-1 overflow-y-auto p-4">
+                        <!-- Folders and files will be rendered here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="p-4 border-t border-gray-200 bg-gray-50">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <button onclick="closeFolderBrowser()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg font-medium hover:bg-gray-300">
+                            Cancel
+                        </button>
+                        <span id="browser-selected-count" class="text-sm text-gray-500 hidden">0 files selected</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button id="add-selected-files-btn" onclick="addSelectedFilesToQueue()" class="px-4 py-2 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 hidden">
+                            Add Selected Files
+                        </button>
+                        <button onclick="selectCurrentFolder()" class="px-6 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700">
+                            <svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                            </svg>
+                            Add Entire Folder
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Page by ID Modal -->
+    <div id="add-page-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-semibold text-gray-800">Add Facebook Page by ID</h3>
+                    <button id="close-page-modal" class="text-gray-400 hover:text-gray-600 transition">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+                <p class="text-sm text-gray-600 mb-4">Enter the numeric Page ID from your Facebook Page settings.</p>
+                <input type="text" id="page-id-input" placeholder="e.g., 123456789012345"
+                       class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition text-gray-800">
+                <p id="page-id-error" class="text-red-500 text-sm mt-2 hidden"></p>
+            </div>
+            <div class="px-6 py-4 bg-gray-50 flex justify-end space-x-3">
+                <button id="cancel-page-modal" class="px-4 py-2 text-gray-700 font-medium hover:bg-gray-200 rounded-lg transition">
+                    Cancel
+                </button>
+                <button id="confirm-page-modal" class="px-5 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed">
+                    Add Page
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Preview modal -->
+    <div id="preview-modal" class="preview-modal" onclick="closePreviewModal(event)">
+        <div class="preview-modal-content" onclick="event.stopPropagation()">
+            <button class="preview-modal-close" onclick="closePreviewModal()">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+            <div id="preview-modal-media-container"></div>
+            <div id="preview-modal-filename" class="preview-modal-filename"></div>
+        </div>
+    </div>
+
+    <!-- Success Modal -->
+    <div id="success-modal" class="success-modal" onclick="closeSuccessModal()">
+        <div class="success-modal-content" onclick="event.stopPropagation()">
+            <div class="success-modal-icon">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                </svg>
+            </div>
+            <h3 class="success-modal-title" id="success-modal-title">Success!</h3>
+            <p class="success-modal-message" id="success-modal-message">Your action was completed successfully.</p>
+            <button class="success-modal-btn" onclick="closeSuccessModal()">Got it</button>
+        </div>
+    </div>
+
+    <!-- Warning Modal -->
+    <div id="warning-modal" class="warning-modal" onclick="closeWarningModal()">
+        <div class="warning-modal-content" onclick="event.stopPropagation()">
+            <div class="warning-modal-icon">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+            </div>
+            <h3 class="warning-modal-title" id="warning-modal-title">Warning</h3>
+            <p class="warning-modal-message" id="warning-modal-message">Are you sure you want to proceed?</p>
+            <div class="warning-modal-buttons">
+                <button class="warning-modal-btn-cancel" onclick="closeWarningModal()">Cancel</button>
+                <button class="warning-modal-btn-confirm" id="warning-modal-confirm">Continue</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://apis.google.com/js/api.js"></script>
+    <script src="/static/state.js?v=20261028-app-purchase-v1"></script>
+    <script src="/static/ui-components.js?v=20261028-app-purchase-v1"></script>
+    <script src="/static/dynamic-ad-mode.js?v=20261028-app-purchase-v1"></script>
+    <script src="/static/launch-review.js?v=20261028-app-purchase-v1"></script>
+    <script src="/static/upload-history.js?v=20261028-app-purchase-v1"></script>
+    <script src="/static/preview-modal.js?v=20261028-app-purchase-v1"></script>
+    <script src="/static/queue.js?v=20261028-app-purchase-v1"></script>
+    <script src="/static/launch-history-ui.js?v=20261028-app-purchase-v1"></script>
+    <script src="/static/workspace-admin.js?v=20261028-app-purchase-v1"></script>
+    <script src="/static/app.js?v=20261028-app-purchase-v1"></script>
+    <script src="/static/data-loaders.js?v=20261028-app-purchase-v1"></script>
+    <script src="/static/upload-handler.js?v=20261028-app-purchase-v1"></script>
+    <script src="/static/create-forms.js?v=20261028-app-purchase-v1"></script>
+    <script src="/static/google-drive.js?v=20261028-app-purchase-v1"></script>
+</body>
+</html>
