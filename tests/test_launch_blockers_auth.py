@@ -67,6 +67,20 @@ class JobStatusAuthTest(unittest.TestCase):
 
 
 class GoogleOAuthStateTest(unittest.TestCase):
+    def test_callback_logs_presence_and_validation_without_values(self):
+        for extra in ("", "&error=private_error&error_description=private_description"):
+            with self.subTest(extra=extra), patch("routes.google.get_session_data", return_value="stored"), self.assertLogs("routes.google", "INFO") as logs:
+                TestClient(app_simple.app).get(
+                    "/api/google/callback?code=private_code&state=private_state" + extra,
+                    follow_redirects=False,
+                )
+            output = "\n".join(logs.output)
+            self.assertIn("state_present=True", output)
+            if not extra:
+                self.assertIn("valid=False", output)
+            for value in ("private_code", "private_state", "private_error", "private_description"):
+                self.assertNotIn(value, output)
+
     def test_callback_rejects_empty_stored_state(self):
         # Session never initiated a Google flow: stored_state is None. A forged
         # callback carrying its own code must be rejected, not accepted.

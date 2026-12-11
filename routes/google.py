@@ -147,10 +147,10 @@ async def google_auth(request: Request):
 @router.get("/callback")
 async def google_callback(request: Request, code: str = None, error: str = None, error_description: str = None, state: str = None):
     """Handle Google OAuth callback"""
-    logger.info(f"Google callback received - code: {bool(code)}, error: {error}, error_desc: {error_description}, state: {state}")
+    logger.info("Google callback received: code_present=%s error_present=%s state_present=%s", bool(code), bool(error), bool(state))
 
     if error:
-        logger.error(f"Google OAuth error: {error} - {error_description}")
+        logger.warning("Google OAuth provider returned an error")
         return RedirectResponse(url=f"/?google_error={error}")
 
     if not code:
@@ -160,7 +160,9 @@ async def google_callback(request: Request, code: str = None, error: str = None,
     # `not stored_state` guard a forged callback with no state param yields
     # None == None and passes (login CSRF), matching routes/meta_oauth.py.
     stored_state = get_session_data(request, "google_oauth_state")
-    if not stored_state or state != stored_state:
+    valid_state = bool(stored_state) and state == stored_state
+    logger.info("Google OAuth callback state validation: valid=%s", valid_state)
+    if not valid_state:
         return RedirectResponse(url="/?google_error=invalid_state")
     # Single-use: clear immediately so a captured state cannot be replayed.
     set_session_data(request, "google_oauth_state", None)
@@ -181,7 +183,7 @@ async def google_callback(request: Request, code: str = None, error: str = None,
             token_data = response.json()
 
         if "error" in token_data:
-            logger.error(f"Google token exchange error: {token_data.get('error')}")
+            logger.error("Google OAuth token exchange failed")
             return RedirectResponse(url="/?google_error=token_exchange_failed")
 
         # Store tokens in file-based session storage
@@ -191,8 +193,8 @@ async def google_callback(request: Request, code: str = None, error: str = None,
         logger.info("Google OAuth successful")
         return RedirectResponse(url="/?google_authenticated=true")
 
-    except Exception as e:
-        logger.error(f"Google OAuth callback error: {e}")
+    except Exception:
+        logger.error("Google OAuth callback failed")
         return RedirectResponse(url="/?google_error=callback_failed")
 
 
