@@ -5,16 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ATLAS_BRAND}} - Meta Ads Launch Console</title>
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=biceps">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400..700&amp;family=Spectral:wght@500;600;700&amp;display=swap">
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="/static/styles.css?v=workspace-rail-v3">
+    <link rel="stylesheet" href="/static/styles.css?v=catalog-ui-v1">
 </head>
-<body class="bg-gray-50 min-h-screen scroll-smooth">
-    <div class="atlas-shell container mx-auto px-4 py-8 max-w-full lg:px-8 xl:px-16">
+<body class="atlas-theme min-h-screen scroll-smooth">
+    <div class="atlas-shell container mx-auto py-8 max-w-full">
         <!-- Header - Top Left (hidden on landing, shown in app) -->
         <div id="app-header" class="mb-6 hidden">
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h1 class="text-2xl font-bold text-gray-800">Atlas</h1>
+                    <h1 class="text-2xl font-medium">Atlas</h1>
                     <p class="text-gray-500 text-sm">Review creative batches and create Meta ads in bulk</p>
                 </div>
                 <div class="flex items-center gap-2">
@@ -78,7 +81,7 @@
         <!-- Login Section (hidden by default, shown only if not authenticated) -->
         <div id="login-section" class="hidden">
             <!-- Hero Section -->
-            <div class="bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 text-white rounded-2xl shadow-2xl overflow-hidden mb-8">
+            <div class="atlas-signin-hero text-white rounded-2xl shadow-2xl overflow-hidden mb-8">
                 <div class="px-8 py-12 md:px-12 md:py-16">
                     <!-- Badge -->
                     <div class="inline-flex items-center bg-white/20 backdrop-blur-sm rounded-full px-4 py-1.5 mb-6">
@@ -258,7 +261,7 @@
             <!-- Main Layout: Left (Settings/Queue) | Resizer | Right (Upload Hero) -->
             <div id="main-container" class="flex flex-col lg:flex-row gap-4 mb-6">
                 <!-- LEFT COLUMN: Settings View OR Queue View -->
-                <div id="left-panel" class="w-full lg:w-[40%] lg:min-w-[300px] lg:max-w-[60%]">
+                <div id="left-panel" class="w-full lg:min-w-[300px] lg:max-w-[60%]">
                     <!-- Settings View (default) -->
                     <div id="settings-view" class="space-y-6">
                         <!-- Workspace Access -->
@@ -669,7 +672,7 @@
                                     Home
                                 </button>
                                 <div class="flex items-center space-x-2">
-                                    <button id="upload-all-btn" class="btn-primary bg-green-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-green-700 text-sm">
+                                    <button id="upload-all-btn" class="btn-primary text-white px-4 py-2 rounded-lg font-semibold text-sm">
                                         Upload All
                                     </button>
                                     <button id="clear-queue-btn" class="btn-secondary bg-gray-200 text-gray-700 px-3 py-2 rounded-lg font-semibold hover:bg-gray-300 text-sm hidden">
@@ -861,7 +864,7 @@
 
                             <!-- Connected State -->
                             <div id="drive-connected" class="hidden">
-                                <button id="open-picker-btn" class="btn-primary w-full bg-blue-600 text-white px-6 py-3.5 rounded-xl font-medium hover:bg-blue-700 flex items-center justify-center">
+                                <button id="open-picker-btn" class="btn-primary w-full text-white px-6 py-3.5 rounded-xl font-medium flex items-center justify-center">
                                     <svg class="w-5 h-5 mr-2" viewBox="0 0 24 24" fill="currentColor">
                                         <path d="M7.71 3.5L1.15 15l3.43 6 6.56-11.5-3.43-6zm9.58 0l-6.56 11.5 3.43 6 6.56-11.5-3.43-6zm-5.72 10l-3.43 6h13.72l3.43-6H11.57z"/>
                                     </svg>
@@ -1133,19 +1136,19 @@
     </div>
 
     <script src="https://apis.google.com/js/api.js"></script>
-    <script src="/static/state.js?v=20261028-app-purchase-v1"></script>
-    <script src="/static/ui-components.js?v=20261028-app-purchase-v1"></script>
-    <script src="/static/dynamic-ad-mode.js?v=20261028-app-purchase-v1"></script>
-    <script src="/static/launch-review.js?v=20261028-app-purchase-v1"></script>
-    <script src="/static/upload-history.js?v=20261028-app-purchase-v1"></script>
-    <script src="/static/preview-modal.js?v=20261028-app-purchase-v1"></script>
-    <script src="/static/queue.js?v=20261028-app-purchase-v1"></script>
-    <script src="/static/launch-history-ui.js?v=20261028-app-purchase-v1"></script>
-    <script src="/static/workspace-admin.js?v=20261028-app-purchase-v1"></script>
-    <script src="/static/app.js?v=20261028-app-purchase-v1"></script>
-    <script src="/static/data-loaders.js?v=20261028-app-purchase-v1"></script>
-    <script src="/static/upload-handler.js?v=20261028-app-purchase-v1"></script>
-    <script src="/static/create-forms.js?v=20261028-app-purchase-v1"></script>
-    <script src="/static/google-drive.js?v=20261028-app-purchase-v1"></script>
+    <script src="/static/state.js?v=catalog-ui-v2"></script>
+    <script src="/static/ui-components.js?v=catalog-ui-v2"></script>
+    <script src="/static/dynamic-ad-mode.js?v=catalog-ui-v2"></script>
+    <script src="/static/launch-review.js?v=catalog-ui-v2"></script>
+    <script src="/static/upload-history.js?v=catalog-ui-v2"></script>
+    <script src="/static/preview-modal.js?v=catalog-ui-v2"></script>
+    <script src="/static/queue.js?v=catalog-ui-v2"></script>
+    <script src="/static/launch-history-ui.js?v=catalog-ui-v2"></script>
+    <script src="/static/workspace-admin.js?v=catalog-ui-v2"></script>
+    <script src="/static/app.js?v=catalog-ui-v2"></script>
+    <script src="/static/data-loaders.js?v=catalog-ui-v2"></script>
+    <script src="/static/upload-handler.js?v=catalog-ui-v2"></script>
+    <script src="/static/create-forms.js?v=catalog-ui-v2"></script>
+    <script src="/static/google-drive.js?v=catalog-ui-v2"></script>
 </body>
 </html>

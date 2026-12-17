@@ -189,16 +189,17 @@ async function handleUploadAllClick(options = {}) {
     }
 
     const uploadBtn = document.getElementById('upload-all-btn');
+    const itemsToUpload = indicesToUpload.map(index => uploadQueue[index]);
     uploadBtn.disabled = true;
     uploadBtn.textContent = 'Uploading...';
 
     // Check if Dynamic Ad mode is enabled
     if (isDynamicAdMode()) {
         // DYNAMIC AD MODE: Upload all files together as one batch
-        await uploadDynamicAd(indicesToUpload, template, adSet, uploadBtn);
+        await uploadDynamicAd(itemsToUpload, template, adSet, uploadBtn);
     } else {
         // STANDARD MODE: Upload files one by one
-        await uploadIndividualAds(indicesToUpload, template, adSet, uploadBtn);
+        await uploadIndividualAds(itemsToUpload, template, adSet, uploadBtn);
     }
 
     // Clear selection after upload
@@ -405,13 +406,12 @@ function getUploadItemAdName(item) {
 // ============================================
 // Standard Upload (One Ad Per File)
 // ============================================
-async function uploadIndividualAds(indicesToUpload, template, adSet, uploadBtn) {
-    const totalCount = indicesToUpload.length;
+async function uploadIndividualAds(itemsToUpload, template, adSet, uploadBtn) {
+    const totalCount = itemsToUpload.length;
     let uploadedCount = 0;
 
-    for (const i of indicesToUpload) {
-        const item = uploadQueue[i];
-        if (!item || item.status !== 'queued') continue;
+    for (const item of itemsToUpload) {
+        if (item.status !== 'queued' || !uploadQueue.includes(item)) continue;
 
         uploadedCount++;
         item.status = 'uploading';
@@ -485,10 +485,10 @@ async function uploadIndividualAds(indicesToUpload, template, adSet, uploadBtn) 
 // ============================================
 // Dynamic Ad Upload (Multiple Files as One Ad)
 // ============================================
-async function uploadDynamicAd(indicesToUpload, template, adSet, uploadBtn) {
+async function uploadDynamicAd(itemsToUpload, template, adSet, uploadBtn) {
     // Mark all items as uploading
-    for (const i of indicesToUpload) {
-        if (uploadQueue[i]) uploadQueue[i].status = 'uploading';
+    for (const item of itemsToUpload) {
+        item.status = 'uploading';
     }
     renderQueue();
 
@@ -497,10 +497,7 @@ async function uploadDynamicAd(indicesToUpload, template, adSet, uploadBtn) {
         const formData = new FormData();
         let filesCount = 0;
 
-        for (const i of indicesToUpload) {
-            const item = uploadQueue[i];
-            if (!item) continue;
-
+        for (const item of itemsToUpload) {
             let fileToUpload = item.file;
 
             // Download Google Drive files if needed
@@ -524,7 +521,7 @@ async function uploadDynamicAd(indicesToUpload, template, adSet, uploadBtn) {
             throw new Error('No files to upload');
         }
 
-        uploadBtn.textContent = `Creating Dynamic Ad (${filesCount} assets)...`;
+        uploadBtn.textContent = `Uploading Dynamic Ad (${filesCount} assets)...`;
 
         // Add other form data
         formData.append('ad_set_id', adSet);
@@ -554,16 +551,13 @@ async function uploadDynamicAd(indicesToUpload, template, adSet, uploadBtn) {
             const skippedAssets = data.skipped_assets || [];
             const assetsUsed = data.assets_used || filesCount;
 
-            for (const i of indicesToUpload) {
-                if (uploadQueue[i]) {
-                    // Check if this file was skipped
-                    if (skippedAssets.includes(uploadQueue[i].name)) {
-                        uploadQueue[i].status = 'skipped';
-                        uploadQueue[i].error = 'Exceeded 10 asset limit';
-                    } else {
-                        uploadQueue[i].status = 'success';
-                        uploadQueue[i].adId = data.ad_id;
-                    }
+            for (const item of itemsToUpload) {
+                if (skippedAssets.includes(item.name)) {
+                    item.status = 'skipped';
+                    item.error = 'Exceeded 10 asset limit';
+                } else {
+                    item.status = 'success';
+                    item.adId = data.ad_id;
                 }
             }
 
@@ -587,9 +581,8 @@ async function uploadDynamicAd(indicesToUpload, template, adSet, uploadBtn) {
             const errorMentionsFile = (err, name) =>
                 typeof err === 'string' && (err.includes(`'${name}'`) || err.startsWith(`${name}:`));
             if (uploadErrors.length > 0) {
-                for (const i of indicesToUpload) {
-                    const item = uploadQueue[i];
-                    if (item && item.status === 'success') {
+                for (const item of itemsToUpload) {
+                    if (item.status === 'success') {
                         const match = uploadErrors.find(e => errorMentionsFile(e, item.name));
                         if (match) {
                             item.status = 'failed';
@@ -612,21 +605,17 @@ async function uploadDynamicAd(indicesToUpload, template, adSet, uploadBtn) {
         } else {
             // Failed
             const errorMsg = data.error || data.detail || 'Failed to create dynamic ad';
-            for (const i of indicesToUpload) {
-                if (uploadQueue[i]) {
-                    uploadQueue[i].status = 'failed';
-                    uploadQueue[i].error = errorMsg;
-                }
+            for (const item of itemsToUpload) {
+                item.status = 'failed';
+                item.error = errorMsg;
             }
             showToast(`Failed to create Dynamic Ad: ${errorMsg}`, 'error');
         }
     } catch (error) {
         console.error('Error creating dynamic ad:', error);
-        for (const i of indicesToUpload) {
-            if (uploadQueue[i]) {
-                uploadQueue[i].status = 'failed';
-                uploadQueue[i].error = error.message;
-            }
+        for (const item of itemsToUpload) {
+            item.status = 'failed';
+            item.error = error.message;
         }
         showToast(`Error: ${error.message}`, 'error');
     }

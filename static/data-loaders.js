@@ -375,8 +375,8 @@ async function loadAdsAndAdsets() {
                     ads = fullAdsData.ads || [];
                     templateSelect.setOptions(adsToOptions(ads));
 
-                    // Re-restore saved template (might be in full list but not initial)
-                    if (savedTemplate && ads.some(a => a.id === savedTemplate)) {
+                    // Restore only when the quick load did not establish a selection.
+                    if (!templateSelect.getValue() && savedTemplate && ads.some(a => a.id === savedTemplate)) {
                         const templateData = ads.find(a => a.id === savedTemplate);
                         templateSelect.setValue(savedTemplate);
                         selectedTemplate = savedTemplate;
@@ -403,10 +403,11 @@ async function loadAdsAndAdsets() {
                     adsets = fullAdsetsData.adsets || [];
                     adsetSelect.setOptions(adsetsToOptions(adsets));
 
-                    // Re-restore saved adset
-                    if (savedAdset && adsets.some(a => a.id === savedAdset)) {
-                        adsetSelect.setValue(savedAdset);
-                        selectedAdset = savedAdset;
+                    // Refresh the selected ad set's metadata for Launch Review.
+                    adsetSelect.setValue(adsetSelect.getValue() || savedAdset);
+                    selectedAdset = adsetSelect.getValue();
+                    if (typeof renderLaunchReview === 'function') {
+                        renderLaunchReview();
                     }
                 }
             }

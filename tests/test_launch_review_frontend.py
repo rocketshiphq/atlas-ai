@@ -672,6 +672,101 @@ class LaunchReviewFrontendTest(unittest.TestCase):
         self.assertLess(handler.index("showLaunchUploadConfirmation"), handler.index("uploadBtn.disabled = true"))
         self.assertLess(handler.index("indicesToUpload.length === 0"), handler.index("uploadBtn.disabled = true"))
 
+    def test_individual_launch_keeps_reviewed_items_when_queue_indices_shift(self):
+        script = textwrap.dedent(
+            """
+            const assert = require('node:assert/strict');
+            const fs = require('node:fs');
+            const vm = require('node:vm');
+            const uploadBtn = { addEventListener() {} };
+            const requested = [];
+            const queued = name => ({ name, file: { name }, status: 'queued' });
+            const sandbox = {
+              console: { error() {} },
+              document: {
+                addEventListener() {},
+                getElementById: id => id === 'upload-all-btn' ? uploadBtn : null,
+              },
+              window: {},
+              FormData: class extends Map { append(key, value) { this.set(key, value); } },
+              uploadQueue: ['first.jpg', 'removed.jpg', 'second.jpg', 'unselected.jpg'].map(queued),
+              queueSelectedIndices: new Set([0, 2]),
+              selectedPage: { id: 'page' },
+              templateSelect: { getValue: () => 'template' },
+              adsetSelect: { getValue: () => 'adset' },
+              isDynamicAdMode: () => false,
+              renderQueue() {},
+              saveUploadSession() {},
+              setTimeout: callback => callback(),
+              mutationFetch: async (_url, { body }) => {
+                requested.push(body.get('file').name);
+                if (requested.length === 1) sandbox.uploadQueue.splice(1, 1);
+                return { text: async () => '{"success":true,"ad_id":"123"}' };
+              },
+            };
+            vm.createContext(sandbox);
+            vm.runInContext(fs.readFileSync('static/upload-handler.js', 'utf8'), sandbox);
+            sandbox.handleUploadAllClick({ skipLaunchConfirmation: true }).then(() => {
+              assert.deepEqual(requested, ['first.jpg', 'second.jpg']);
+              assert.equal(sandbox.uploadQueue.at(-1).status, 'queued');
+            }).catch(error => { console.error(error); process.exitCode = 1; });
+            """
+        )
+        result = subprocess.run(["node", "-e", script], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_background_meta_lists_refresh_metadata_without_resetting_choices(self):
+        script = textwrap.dedent(
+            """
+            const assert = require('node:assert/strict');
+            const fs = require('node:fs');
+            const vm = require('node:vm');
+            const originalEnd = '2025-01-01T00:00:00Z';
+            const freshEnd = '2099-01-01T00:00:00Z';
+            const response = end_time => ({ ok: true, json: async () => ({
+              ads: [{ id: 'original' }, { id: 'chosen' }],
+              adsets: [{ id: 'original', end_time }, { id: 'chosen', end_time }],
+              has_more: true,
+            }) });
+            let finishBackgroundLoad;
+            const background = new Promise(resolve => { finishBackgroundLoad = resolve; });
+            const renderedEndTimes = [];
+            const sandbox = {
+              console, document: { getElementById: () => null },
+              localStorage: { getItem: () => 'original' },
+              pages: [], selectedPage: { id: 'page' },
+              handleTemplatePageSelection: async () => {},
+              renderLaunchReview: () => renderedEndTimes.push(sandbox.adsetSelect.getData()?.end_time),
+              fetch: url => url.includes('?') ? Promise.resolve(response(originalEnd)) : background,
+            };
+            vm.createContext(sandbox);
+            vm.runInContext(fs.readFileSync('static/ui-components.js', 'utf8'), sandbox);
+            const select = vm.runInContext(`() => Object.assign(
+              Object.create(SearchableSelect.prototype), {
+                input: {}, render() {}, setLoading() {}, setBackgroundLoading() {},
+              },
+            )`, sandbox);
+            sandbox.templateSelect = select();
+            sandbox.adsetSelect = select();
+            vm.runInContext(fs.readFileSync('static/data-loaders.js', 'utf8'), sandbox);
+            vm.runInContext('pagesLoadedResolve()', sandbox);
+            const loading = sandbox.loadAdsAndAdsets();
+            setImmediate(async () => {
+              sandbox.templateSelect.setValue('chosen');
+              sandbox.adsetSelect.setValue('chosen');
+              assert.equal(sandbox.adsetSelect.getData().end_time, originalEnd);
+              finishBackgroundLoad(response(freshEnd));
+              await loading;
+              assert.equal(sandbox.templateSelect.getValue(), 'chosen');
+              assert.equal(sandbox.adsetSelect.getValue(), 'chosen');
+              assert.equal(sandbox.adsetSelect.getData().end_time, freshEnd);
+              assert.equal(renderedEndTimes.at(-1), freshEnd);
+            });
+            """
+        )
+        result = subprocess.run(["node", "-e", script], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_launch_review_is_frontend_only(self):
         js = LAUNCH_REVIEW_JS.read_text()
 

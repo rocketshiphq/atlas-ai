@@ -332,8 +332,7 @@ function getRelativeTime(dateString) {
         const clampedWidth = Math.max(minWidth, Math.min(maxWidth, newWidth));
         const percentage = (clampedWidth / containerWidth) * 100;
 
-        leftPanel.style.width = percentage + '%';
-        leftPanel.style.flexShrink = '0';
+        leftPanel.style.setProperty('--atlas-left-panel-width', percentage + '%');
 
         // Save to localStorage
         localStorage.setItem('leftPanelWidth', percentage);
@@ -348,10 +347,9 @@ function getRelativeTime(dateString) {
     });
 
     // Restore saved width
-    const savedWidth = localStorage.getItem('leftPanelWidth');
-    if (savedWidth) {
-        leftPanel.style.width = savedWidth + '%';
-        leftPanel.style.flexShrink = '0';
+    const savedWidth = Number(localStorage.getItem('leftPanelWidth'));
+    if (savedWidth > 0 && savedWidth <= 60) {
+        leftPanel.style.setProperty('--atlas-left-panel-width', savedWidth + '%');
     }
 })();
 

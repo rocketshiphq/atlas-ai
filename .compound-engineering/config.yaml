@@ -1,8 +1,0 @@
-autonomous_profile: "hands-off"
-autonomous_motions: ["main-red", "bugs", "backlog", "stack"]
-autonomous_landing: "pull-request"
-autonomous_ci: "if-running"
-autonomous_trusted_authors: ["fortytwode"]
-autonomous_open_pr_cap: 5
-autonomous_checks:
-  - run: mkdir -p .afg-home/config .afg-home/cache && export HOME="$PWD/.afg-home" XDG_CONFIG_HOME="$PWD/.afg-home/config" XDG_CACHE_HOME="$PWD/.afg-home/cache" && python3.12 -m venv .afg-venv && .afg-venv/bin/python -m pip install -r requirements.txt pytest && command -v node && .afg-venv/bin/python -m pytest tests scripts/tests -rs

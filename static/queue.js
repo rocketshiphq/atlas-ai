@@ -210,7 +210,7 @@ function renderQueue() {
         if (hasQueuedItems) {
             uploadBtn.disabled = false;
             uploadBtn.textContent = 'Upload All';
-            uploadBtn.className = 'btn-primary bg-green-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-green-700 text-sm';
+            uploadBtn.className = 'btn-primary text-white px-4 py-2 rounded-lg font-semibold text-sm';
         } else {
             uploadBtn.disabled = true;
             uploadBtn.textContent = 'All Uploaded';

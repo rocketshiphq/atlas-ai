@@ -1,3 +1,33 @@
+/* Atlas colors and typography. */
+.atlas-theme {
+    --atlas-navy: #0d1b3e;
+    --atlas-blue: #1b2a52;
+    --atlas-mist: #eef1f5;
+    --atlas-cloud: #e2e8f1;
+    --atlas-line: #d8dee7;
+    --atlas-slate: #4d5a78;
+    --atlas-focus: #426199;
+    --atlas-display: Spectral, Georgia, serif;
+    --atlas-body: "Open Sans", system-ui, sans-serif;
+    --atlas-shadow: 0 8px 24px rgba(13, 27, 62, .08);
+    --atlas-page-gutter: 1rem;
+    color: var(--atlas-navy);
+    background: var(--atlas-mist);
+    font-family: var(--atlas-body);
+}
+
+.atlas-theme :is(h1, h2, h3) { font-family: var(--atlas-display); }
+.atlas-theme .section-header { color: var(--atlas-navy); }
+.atlas-theme #app-header p { color: var(--atlas-slate); }
+.atlas-theme .atlas-signin-hero { background: linear-gradient(125deg, var(--atlas-navy), var(--atlas-blue)); }
+
+.atlas-shell { padding-inline: var(--atlas-page-gutter); }
+@media (min-width: 1024px) {
+    .atlas-theme { --atlas-page-gutter: 2rem; }
+    #left-panel { width: var(--atlas-left-panel-width, 40%); flex-shrink: 0; }
+}
+@media (min-width: 1280px) { .atlas-theme { --atlas-page-gutter: 4rem; } }
+
 /* Workspace app navigation */
 #app-header.hidden { display: none; }
 
@@ -638,30 +668,28 @@
         }
 
         /* Queue Item Status Backgrounds */
-        .queue-item-success {
-            background: linear-gradient(90deg, rgba(34, 197, 94, 0.08) 0%, rgba(34, 197, 94, 0.02) 100%);
-            border-left: 3px solid #22c55e;
+        .queue-item.queue-item-success {
+            background: #f0fdf4;
         }
-        .queue-item-failed {
-            background: linear-gradient(90deg, rgba(239, 68, 68, 0.08) 0%, rgba(239, 68, 68, 0.02) 100%);
-            border-left: 3px solid #ef4444;
+        .queue-item.queue-item-failed {
+            background: #fef2f2;
         }
-        .queue-item-uploading {
-            background: linear-gradient(90deg, rgba(59, 130, 246, 0.08) 0%, rgba(59, 130, 246, 0.02) 100%);
-            border-left: 3px solid #3b82f6;
+        .queue-item.queue-item-uploading {
+            background: var(--atlas-mist);
         }
-        .queue-item-skipped {
-            background: linear-gradient(90deg, rgba(249, 115, 22, 0.08) 0%, rgba(249, 115, 22, 0.02) 100%);
-            border-left: 3px solid #f97316;
+        .queue-item.queue-item-skipped {
+            background: #fffbeb;
         }
 
         /* Button Hover Effects */
         .btn-primary {
+            background: var(--atlas-navy);
             transition: all 0.15s ease;
         }
         .btn-primary:hover:not(:disabled) {
+            background: var(--atlas-blue);
             transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+            box-shadow: var(--atlas-shadow);
         }
         .btn-primary:active:not(:disabled) {
             transform: translateY(0);
@@ -736,13 +764,10 @@
         }
 
         /* Settings Card Polish */
-        .settings-card {
-            transition: all 0.2s ease;
-            border: 1px solid transparent;
-        }
-        .settings-card:hover {
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-            border-color: rgba(59, 130, 246, 0.1);
+        .atlas-theme .settings-card {
+            border: 1px solid var(--atlas-line);
+            border-radius: 10px;
+            box-shadow: var(--atlas-shadow);
         }
 
         /* Form Input Polish */
@@ -768,7 +793,7 @@
         .section-header-icon {
             width: 1.25rem;
             height: 1.25rem;
-            color: #3b82f6;
+            color: var(--atlas-slate);
         }
 
         /* Enhanced Combination Counter */
