@@ -130,7 +130,7 @@ class SearchableSelect {
 
     setOptions(options) {
         this.options = options;
-        this.render();
+        this.render(this.dropdown.classList.contains('open') ? this.searchInput.value : '');
     }
 
     render(filter = '') {
@@ -208,15 +208,17 @@ class SearchableSelect {
     }
 
     toggle() {
-        this.dropdown.classList.toggle('open');
         if (this.dropdown.classList.contains('open')) {
-            this.searchInput.focus();
-            this.render();
+            this.close();
+        } else {
+            this.open();
         }
     }
 
     open() {
         this.dropdown.classList.add('open');
+        this.searchInput.value = '';
+        this.render();
         this.searchInput.focus();
     }
 
@@ -259,11 +261,5 @@ class SearchableSelect {
         } else if (this.loadingBadge) {
             this.loadingBadge.style.display = 'none';
         }
-    }
-
-    clear() {
-        this.selectedValue = null;
-        this.selectedData = null;
-        this.input.value = '';
     }
 }

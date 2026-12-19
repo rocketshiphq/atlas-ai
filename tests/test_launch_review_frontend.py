@@ -14,6 +14,41 @@ UPLOAD_HANDLER_JS = ROOT / "static" / "upload-handler.js"
 
 
 class LaunchReviewFrontendTest(unittest.TestCase):
+    def test_searchable_select_refresh_preserves_filter_and_reopen_clears_it(self):
+        script = textwrap.dedent(
+            """
+            const assert = require('node:assert/strict');
+            const fs = require('node:fs');
+            const vm = require('node:vm');
+            const sandbox = { document: { addEventListener() {}, getElementById: () => null } };
+            vm.createContext(sandbox);
+            vm.runInContext(fs.readFileSync('static/ui-components.js', 'utf8'), sandbox);
+            const select = vm.runInContext(`Object.assign(Object.create(SearchableSelect.prototype), {
+              options: [{label:'Alpha', value:'a'}, {label:'Beta', value:'b'}],
+              selectedValue: 'b', optionsContainer: { innerHTML: '', querySelectorAll: () => [] }, searchInput: { value: 'alp', focus() {} },
+              input: { value: 'Beta' }, dropdown: { classList: {
+                open: true, contains() { return this.open; },
+                add() { this.open = true; }, remove() { this.open = false; },
+              } }, renderOption: SearchableSelect.prototype.defaultRenderOption,
+            })`, sandbox);
+            select.searchInput.value = 'alp';
+            select.filter(select.searchInput.value);
+            select.setOptions([{label:'Alpha fresh', value:'a'}, {label:'Beta fresh', value:'b'}]);
+            assert.match(select.optionsContainer.innerHTML, /Alpha fresh/);
+            assert.doesNotMatch(select.optionsContainer.innerHTML, /Beta fresh/);
+            assert.equal(select.selectedValue, 'b');
+            select.toggle();
+            assert.equal(select.searchInput.value, '');
+            assert.equal(select.dropdown.classList.contains('open'), false);
+            select.toggle();
+            assert.equal(select.searchInput.value, '');
+            assert.match(select.optionsContainer.innerHTML, /Alpha fresh/);
+            assert.match(select.optionsContainer.innerHTML, /Beta fresh/);
+            """
+        )
+        result = subprocess.run(["node", "-e", script], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_template_has_review_panel_and_script_order(self):
         html = TEMPLATE.read_text()
 
@@ -743,7 +778,8 @@ class LaunchReviewFrontendTest(unittest.TestCase):
             vm.runInContext(fs.readFileSync('static/ui-components.js', 'utf8'), sandbox);
             const select = vm.runInContext(`() => Object.assign(
               Object.create(SearchableSelect.prototype), {
-                input: {}, render() {}, setLoading() {}, setBackgroundLoading() {},
+                input: {}, dropdown: { classList: { contains: () => false } },
+                render() {}, setLoading() {}, setBackgroundLoading() {},
               },
             )`, sandbox);
             sandbox.templateSelect = select();
