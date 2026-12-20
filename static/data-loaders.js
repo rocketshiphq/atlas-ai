@@ -11,6 +11,8 @@
 // - handleTemplatePageSelection() from app.js
 
 // Promise that resolves when pages are loaded (used to prevent race conditions)
+// Clear values left by earlier versions even when a session is already active.
+try { localStorage.removeItem('pageAccessToken'); } catch (_) {}
 let pagesLoadedPromise = null;
 let pagesLoadedResolve = null;
 
@@ -69,11 +71,7 @@ async function loadAccounts() {
             // Save account to server session directly (can't use autoSaveSelection
             // because loadPages runs in parallel and selectedPage may not be set yet)
             try {
-                const savedPageToken = localStorage.getItem('pageAccessToken');
                 const saveBody = { account_id: savedAccountId };
-                if (savedPageToken) {
-                    saveBody.page_access_token = savedPageToken;
-                }
                 const savedPage = localStorage.getItem('pageId');
                 if (savedPage) {
                     saveBody.page_id = savedPage;

@@ -29,6 +29,11 @@ logger = logging.getLogger(__name__)
 PAGES_CACHE_TTL_SECONDS = 300
 
 
+def _public_page(page: dict) -> dict:
+    """Only identifiers and display names belong in the page picker."""
+    return {"id": page["id"], "name": page.get("name", "")}
+
+
 def _pages_cache_get(request: Request, account_id: str) -> Optional[list]:
     """Read the per-account pages cache. Keying by account_id is what makes the
     no-fanout design safe: switching accounts only invalidates that account's
@@ -232,7 +237,7 @@ async def get_meta_pages(request: Request, account_id: str = "", refresh: bool =
         cached = _pages_cache_get(request, account_id)
         if cached is not None:
             logger.info(f"Returning {len(cached)} pages from cache for {account_id}")
-            return {"pages": cached, "cached": True}
+            return {"pages": [_public_page(p) for p in cached], "cached": True}
 
     clean = account_id.replace("act_", "")
     try:
@@ -265,7 +270,7 @@ async def get_meta_pages(request: Request, account_id: str = "", refresh: bool =
                 f"(ad-account access can still be fine)."
             )
         _pages_cache_set(request, account_id, pages)
-        return {"pages": pages, "cached": False}
+        return {"pages": [_public_page(p) for p in pages], "cached": False}
 
     except HTTPException:
         raise
@@ -422,7 +427,8 @@ async def get_page_by_id(page_id: str, request: Request, account_id: str = ""):
             for page in promote_pages:
                 if page.get("id") == page_id:
                     logger.info(f"Found page {page_id} in act_{clean} promote_pages: {page.get('name')}")
-                    return {"page": page}
+                    _pages_cache_set(request, account_id, promote_pages)
+                    return {"page": _public_page(page)}
 
             # Page not in this account's promote_pages. Every branch below is a
             # user-visible failure, so each one logs before it raises: these 404s
@@ -517,31 +523,34 @@ async def get_page_by_id(page_id: str, request: Request, account_id: str = ""):
 @router.post("/select-account")
 async def select_account(request: Request):
     """Store selected ad account and page"""
-    from session_manager import get_session_id
-
-    session_id = get_session_id(request)
-    logger.info(f"POST /select-account - session_id from cookie: {session_id}")
-
     data = await request.json()
     account_id = data.get("account_id")
     page_id = data.get("page_id")
-    page_access_token = data.get("page_access_token")
-
-    if not account_id:
+    if not isinstance(account_id, str) or not account_id:
         raise HTTPException(status_code=400, detail="Missing account_id")
+    if page_id is not None and not isinstance(page_id, str):
+        raise HTTPException(status_code=400, detail="Invalid page_id")
 
-    set_session_data(request, "account_id", account_id)
-    # Invalidate pages cache so newly granted access is reflected immediately
-    set_session_data(request, "pages_cache", None)
-    logger.info(f"Saved account_id {account_id} to session {session_id}")
-    # Update page_id when provided. Empty string explicitly clears (used by
-    # the safety-clear flow when a template's page becomes inaccessible);
-    # None/missing leaves the existing value untouched.
+    # A different account cannot inherit the previous account's Page or token.
+    if account_id != get_session_data(request, "account_id") and page_id is None:
+        page_id = ""
+    page_token = None
+    if page_id:
+        # Resolve the ID from the authenticated account's server-side cache.
+        # A restored selection can arrive before the browser loads the picker.
+        pages = _pages_cache_get(request, account_id)
+        if pages is None:
+            await get_meta_pages(request, account_id)
+            pages = _pages_cache_get(request, account_id)
+        page = next((p for p in pages or [] if p.get("id") == page_id), None)
+        if page is None:
+            raise HTTPException(status_code=400, detail="Page unavailable for selected account")
+        page_token = page.get("access_token")
+
     if page_id is not None:
+        set_session_data(request, "page_access_token", None)
         set_session_data(request, "page_id", page_id or None)
-    if page_access_token is not None:
-        set_session_data(request, "page_access_token", page_access_token or None)
-
-    logger.info(f"Selected account: {account_id}, page: {page_id or get_session_data(request, 'page_id')}, has_page_token: {bool(page_access_token)}")
-
+    set_session_data(request, "account_id", account_id)
+    if page_token:
+        set_session_data(request, "page_access_token", page_token)
     return {"success": True}

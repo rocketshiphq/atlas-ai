@@ -37,7 +37,7 @@ async function handleTemplatePageSelection(templateData) {
 
     // First check if page is already in our local pages list
     let matchingPage = pages.find(p => p.id === actorId);
-    console.log('handleTemplatePageSelection - found in pages array:', !!matchingPage, matchingPage ? { id: matchingPage.id, hasToken: !!matchingPage.access_token } : null);
+    console.log('handleTemplatePageSelection - found in pages array:', !!matchingPage, matchingPage ? { id: matchingPage.id } : null);
 
     let pageLookupError = null;
 
@@ -58,7 +58,7 @@ async function handleTemplatePageSelection(templateData) {
                 const data = await response.json();
                 if (data.page) {
                     matchingPage = data.page;
-                    console.log('handleTemplatePageSelection - fetched from API:', { id: matchingPage.id, hasToken: !!matchingPage.access_token });
+                    console.log('handleTemplatePageSelection - fetched from API:', { id: matchingPage.id });
                     // Add to local pages array for future lookups
                     pages.push(matchingPage);
                 }
@@ -82,14 +82,8 @@ async function handleTemplatePageSelection(templateData) {
     }
 
     // Auto-select this page
-    selectedPage = {
-        id: matchingPage.id,
-        access_token: matchingPage.access_token
-    };
+    selectedPage = { id: matchingPage.id };
     localStorage.setItem('pageId', matchingPage.id);
-    if (matchingPage.access_token) {
-        localStorage.setItem('pageAccessToken', matchingPage.access_token);
-    }
 
     // Show confirmation UI
     showPageConfirmation(matchingPage.name);
@@ -139,7 +133,7 @@ function showPageFallback(warningMessage = null) {
         // the stale page_id from the previous /select-account call.
         if (selectedAccount) {
             apiMutation('/api/meta/select-account', {
-                body: { account_id: selectedAccount, page_id: '', page_access_token: '' },
+                body: { account_id: selectedAccount, page_id: '' },
             }).catch(e => console.warn('Could not clear server-side page selection:', e));
         }
 
@@ -362,16 +356,14 @@ async function autoSaveSelection() {
     if (!selectedAccount || !selectedPage?.id) return;
 
     console.log('autoSaveSelection - selectedPage:', {
-        id: selectedPage.id,
-        hasAccessToken: !!selectedPage.access_token
+        id: selectedPage.id
     });
 
     try {
         await apiMutation('/api/meta/select-account', {
             body: {
                 account_id: selectedAccount,
-                page_id: selectedPage.id,
-                page_access_token: selectedPage.access_token
+                page_id: selectedPage.id
             }
         });
     } catch (error) {
@@ -429,11 +421,8 @@ const accountSelect = new SearchableSelect(document.getElementById('account-sear
 
 const pageSelect = new SearchableSelect(document.getElementById('page-search-select'), {
     onChange: async (value, data) => {
-        selectedPage = { id: value, access_token: data?.access_token };
+        selectedPage = { id: value };
         localStorage.setItem('pageId', value);
-        if (data?.access_token) {
-            localStorage.setItem('pageAccessToken', data.access_token);
-        }
         if (typeof renderLaunchReview === 'function') {
             renderLaunchReview();
         }
@@ -702,7 +691,8 @@ confirmPageBtn?.addEventListener('click', async () => {
 
         // Auto-select the newly added page
         pageSelect.setValue(page.id);
-        selectedPage = { id: page.id, access_token: page.access_token };
+        selectedPage = { id: page.id };
+        await autoSaveSelection();
 
         closeAddPageModal();
     } catch (error) {

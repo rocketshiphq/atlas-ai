@@ -30,6 +30,13 @@ class CommercialFrontendContractTest(unittest.TestCase):
         cls.create_forms = CREATE_FORMS.read_text()
         cls.google_drive = GOOGLE_DRIVE.read_text()
 
+    def test_page_credential_is_only_removed_from_legacy_storage(self):
+        frontend = self.app + self.loaders
+        self.assertIn("localStorage.removeItem('pageAccessToken')", self.loaders)
+        self.assertNotIn("pageAccessToken", frontend.replace("localStorage.removeItem('pageAccessToken')", ""))
+        self.assertNotIn("page_access_token", frontend)
+        self.assertNotIn(".access_token", frontend)
+
     def test_status_is_the_first_network_authority_and_google_is_product_only(self):
         init_body = self._function_body(self.app, "init")
         status_body = self._function_body(self.app, "checkAuthStatus")
