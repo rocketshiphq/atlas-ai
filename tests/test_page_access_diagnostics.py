@@ -12,7 +12,7 @@ user-visible failure must leave a log line behind.
 """
 import logging
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from fastapi import HTTPException
 
@@ -130,12 +130,37 @@ class GetPageByIdTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("reason=probe_inconclusive", "\n".join(logs))
 
     async def test_page_found_returns_it_without_probing(self):
-        client = _FakeAsyncClient({"data": [{"id": "555", "name": "Mine"}]}, _ERROR_10)
-        with patch.object(
-            meta_accounts, "get_session_data", side_effect=lambda _r, k: {"access_token": "t"}.get(k)
-        ), patch.object(meta_accounts.httpx, "AsyncClient", return_value=client):
+        page = {"id": "555", "name": "Mine", "access_token": "server-only"}
+        client = _FakeAsyncClient({"data": [page]}, _ERROR_10)
+        with patch.object(meta_accounts, "get_session_data", return_value="t"), patch.object(
+            meta_accounts, "_pages_cache_set"
+        ) as cache, patch.object(meta_accounts.httpx, "AsyncClient", return_value=client):
             result = await meta_accounts.get_page_by_id("555", object(), account_id="act_123")
-        self.assertEqual(result["page"]["name"], "Mine")
+        self.assertEqual(result["page"], {"id": "555", "name": "Mine"})
+        self.assertEqual(cache.call_args.args[-1], [page])
+
+    async def test_picker_and_selection_keep_page_token_in_server_session(self):
+        session = {"access_token": "test"}
+        page = {"id": "555", "name": "Mine", "access_token": "server-only"}
+        client = _FakeAsyncClient({"data": [page]}, _ERROR_10)
+        request = AsyncMock()
+        with patch.object(meta_accounts, "get_session_data", side_effect=lambda _, k: session.get(k)), patch.object(
+            meta_accounts, "set_session_data", side_effect=lambda _, k, v: session.update({k: v})
+        ), patch.object(meta_accounts.httpx, "AsyncClient", return_value=client):
+            for cached in (False, True):
+                result = await meta_accounts.get_meta_pages(request, "act_123")
+                self.assertEqual(result, {"pages": [{"id": "555", "name": "Mine"}], "cached": cached})
+            request.json.return_value = {"account_id": "act_123", "page_id": "555", "page_access_token": "ignored"}
+            await meta_accounts.select_account(request)
+            self.assertEqual(session["page_access_token"], "server-only")
+            request.json.return_value = {"account_id": "act_123", "page_id": "unknown"}
+            with self.assertRaises(HTTPException):
+                await meta_accounts.select_account(request)
+            self.assertEqual(session["page_id"], "555")
+            request.json.return_value = {"account_id": "act_456"}
+            await meta_accounts.select_account(request)
+            self.assertIsNone(session["page_access_token"])
+            self.assertIsNone(session["page_id"])
 
 
 class PreflightPageGateTest(unittest.IsolatedAsyncioTestCase):
