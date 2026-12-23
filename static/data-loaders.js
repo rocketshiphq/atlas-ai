@@ -29,6 +29,7 @@ initPagesLoadedPromise();
 // Account Loading
 // ============================================
 async function loadAccounts() {
+    accountSelect.close();
     accountSelect.setLoading(true);
     try {
         const response = await fetch('/api/meta/accounts');
@@ -68,25 +69,47 @@ async function loadAccounts() {
             accountSelect.setValue(savedAccountId);
             selectedAccount = savedAccountId;
             selectedAccountCurrency = currencyFor(savedAccountId);
-            // Save account to server session directly (can't use autoSaveSelection
-            // because loadPages runs in parallel and selectedPage may not be set yet)
+            // The saved Page may no longer be accessible on this account.
+            // Restore the account even if its old Page is rejected by the server.
+            const savedPageId = localStorage.getItem('pageId');
+            selectedPage = null;
+            pageSelect.clear();
             try {
-                const saveBody = { account_id: savedAccountId };
-                const savedPage = localStorage.getItem('pageId');
-                if (savedPage) {
-                    saveBody.page_id = savedPage;
-                }
-                const { response: saveRes, data: saveData } = await apiMutation(
-                    '/api/meta/select-account', { body: saveBody }
+                let { response: saveRes, data: saveData } = await apiMutation(
+                    '/api/meta/select-account', {
+                        body: { account_id: savedAccountId, page_id: savedPageId || '' }
+                    }
                 );
+                if (selectedAccount !== savedAccountId) return;
+                if (savedPageId && saveRes.status === 400) {
+                    localStorage.removeItem('pageId');
+                    ({ response: saveRes, data: saveData } = await apiMutation(
+                        '/api/meta/select-account', {
+                            body: { account_id: savedAccountId, page_id: '' }
+                        }
+                    ));
+                }
+                if (selectedAccount !== savedAccountId) return;
                 if (!saveRes.ok) {
                     console.error('Failed to save account to session:', saveData);
+                    accountSelect.clear();
+                    selectedAccount = null;
+                    selectedAccountCurrency = null;
+                    return;
                 }
+                // Startup's parallel loadPages(null) has already resolved the
+                // old gate. Reload pages for the restored account before ads.
+                initPagesLoadedPromise();
+                await loadPages(savedAccountId);
+                if (selectedAccount !== savedAccountId) return;
+                if (!selectedPage && savedPageId && localStorage.getItem('pageId') === savedPageId
+                    && pages.some(page => page.id === savedPageId)) {
+                    selectedPage = { id: savedPageId };
+                }
+                await loadAdsAndAdsets();
             } catch (e) {
-                console.error('Error saving account to session:', e);
+                console.error('Error restoring account selection:', e);
             }
-            // Then load ads/adsets (await to ensure we catch any errors)
-            await loadAdsAndAdsets();
         } else if (selectedAccount && savedAccountId) {
             // Server already has account - just update the dropdown UI
             accountSelect.setValue(selectedAccount);
@@ -94,14 +117,16 @@ async function loadAccounts() {
         }
     } catch (error) {
         console.error('Error loading accounts:', error);
+    } finally {
+        accountSelect.setLoading(false);
     }
-    accountSelect.setLoading(false);
 }
 
 // ============================================
 // Page Loading
 // ============================================
 async function loadPages(accountId) {
+    const resolvePages = pagesLoadedResolve;
     // Pages are scoped to the SELECTED ad account so the backend makes one
     // promote_pages call instead of fanning out across every account. Without
     // an account, the dropdown stays empty until the user picks one — but the
@@ -110,15 +135,17 @@ async function loadPages(accountId) {
     if (!accountId) {
         pages = [];
         pageSelect.setOptions([]);
-        if (pagesLoadedResolve) pagesLoadedResolve();
+        if (resolvePages) resolvePages();
         return;
     }
 
     pageSelect.setLoading(true);
     try {
         const response = await fetch(`/api/meta/pages?account_id=${encodeURIComponent(accountId)}`);
+        if (selectedAccount !== accountId) return;
         if (!response.ok) {
             const err = await response.json().catch(() => ({}));
+            if (selectedAccount !== accountId) return;
             const detail = err.detail || `Failed to load pages (HTTP ${response.status})`;
             const msg = response.status === 429
                 ? `Atlas hit Meta's rate limit. Retry in a few minutes. ${detail}`
@@ -128,12 +155,13 @@ async function loadPages(accountId) {
             pageSelect.setOptions([]);
         } else {
             const data = await response.json();
-            pages = data.pages || [];
+            if (selectedAccount !== accountId) return;
+            const loadedPages = data.pages || [];
 
             // If we have a saved page ID not in this account's promote_pages,
             // try to resolve it via Add-by-ID (scoped to current account).
             const savedPageId = localStorage.getItem('pageId');
-            if (savedPageId && !pages.some(p => p.id === savedPageId)) {
+            if (savedPageId && !loadedPages.some(p => p.id === savedPageId)) {
                 try {
                     const pageResponse = await fetch(
                         `/api/meta/page/${encodeURIComponent(savedPageId)}?account_id=${encodeURIComponent(accountId)}`
@@ -141,7 +169,7 @@ async function loadPages(accountId) {
                     if (pageResponse.ok) {
                         const pageData = await pageResponse.json();
                         if (pageData.page) {
-                            pages.push(pageData.page);
+                            loadedPages.push(pageData.page);
                         }
                     }
                 } catch (e) {
@@ -149,6 +177,8 @@ async function loadPages(accountId) {
                 }
             }
 
+            if (selectedAccount !== accountId) return;
+            pages = loadedPages;
             const options = pages.map(page => ({
                 value: page.id,
                 label: page.name,
@@ -189,13 +219,12 @@ async function loadPages(accountId) {
             }
         }
     } catch (error) {
+        if (selectedAccount !== accountId) return;
         console.error('Error loading pages:', error);
         showToast('Failed to load pages. Check your connection and retry.', 'error');
-    }
-    pageSelect.setLoading(false);
-
-    if (pagesLoadedResolve) {
-        pagesLoadedResolve();
+    } finally {
+        if (selectedAccount === accountId) pageSelect.setLoading(false);
+        if (resolvePages) resolvePages();
     }
 }
 

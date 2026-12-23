@@ -47,3 +47,6 @@ test_fb_api.sh
 test_multi_placement.sh
 test_create_multi_placement.sh
 test_images/
+
+# Local stylesheet build dependencies
+scripts/tailwind/node_modules/

@@ -56,3 +56,6 @@ docs
 *.swo
 .DS_Store
 Thumbs.db
+
+# Local stylesheet build dependencies
+scripts/tailwind/node_modules/

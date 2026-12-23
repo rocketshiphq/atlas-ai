@@ -28,3 +28,6 @@ token*.json
 .vscode
 .idea
 .DS_Store
+
+# Local stylesheet build dependencies
+scripts/tailwind/node_modules/

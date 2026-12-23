@@ -76,6 +76,245 @@ class CommercialFrontendContractTest(unittest.TestCase):
         self.assertIn("productInitializationPromise", product_body)
         self.assertIn("return productInitializationPromise", product_body)
 
+    def test_independent_product_initializers_start_concurrently(self):
+        body = self._function_body(self.app, "initializeProduct")
+        script = r"""
+            const assert = require('node:assert/strict');
+            const commercialSection = null, appSection = null;
+            const window = { location: { pathname: '/' } };
+            let productInitializationPromise, selectedAccount;
+            const selectedPage = null;
+            const accountSelect = { setValue: () => {} };
+            const called = [], finish = [];
+            const pending = name => (...args) => {
+                called.push(name);
+                return new Promise((resolve, reject) => finish.push({ resolve, reject }));
+            };
+            const initWorkspaceAdmin = pending('admin');
+            const checkGoogleAuthStatus = pending('google');
+            const loadAccounts = pending('accounts');
+            const loadPages = pending('pages');
+            const loadAdsAndAdsets = pending('ads');
+            const loadUploadHistory = () => called.push('history');
+            const handleRoute = () => {};
+        """
+        script += "async function initializeProduct(data) {" + body + "}"
+        script += r"""
+            (async () => {
+                const data = { account_id: 'synthetic-account' };
+                const first = initializeProduct(data);
+                const second = initializeProduct(data);
+                await Promise.resolve();
+                assert.equal(selectedAccount, data.account_id);
+                assert.deepEqual(called.slice().sort(), ['accounts', 'admin', 'ads', 'google', 'pages']);
+                for (const { resolve } of finish) resolve();
+                await Promise.all([first, second]);
+                assert.equal(called.filter(name => name === 'history').length, 1);
+
+                productInitializationPromise = null;
+                called.length = 0;
+                finish.length = 0;
+                const failing = initializeProduct(data);
+                const rejected = assert.rejects(failing, /startup failed/);
+                for (const { reject } of finish) reject(new Error('startup failed'));
+                await rejected;
+                assert(!called.includes('history'));
+            })().catch(error => {
+                console.error(error);
+                process.exitCode = 1;
+            });
+        """
+        result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_restore_rejected_saved_page_still_loads_account(self):
+        script = r"""
+            const assert = require('node:assert/strict');
+            let selectedAccount = null, selectedAccountCurrency = null;
+            let selectedPage = { id: 'stale-page' };
+            let pages = [];
+            const storage = new Map([
+                ['accountId', 'act_123'], ['pageId', 'stale-page'],
+                ['pageAccessToken', 'old-browser-secret']
+            ]);
+            const localStorage = {
+                getItem: key => storage.get(key),
+                removeItem: key => storage.delete(key)
+            };
+            const accountSelect = {
+                close() {}, setLoading() {}, setOptions() {},
+                setValue() {}, clear() { throw new Error('valid account cleared'); }
+            };
+            let pageCleared = false;
+            const pageSelect = {
+                setLoading() {}, clear() { pageCleared = true; },
+                setOptions: options => assert.equal(options.length, 2),
+                setValue() { throw new Error('stale Page restored'); }
+            };
+            const called = [];
+            let chooseAnotherAccount = false;
+            const apiMutation = async (path, { body }) => {
+                assert.equal(path, '/api/meta/select-account');
+                called.push(body);
+                if (chooseAnotherAccount) {
+                    selectedAccount = 'act_456';
+                    selectedPage = { id: 'other-page' };
+                    storage.set('pageId', 'other-page');
+                }
+                return { response: { ok: !body.page_id, status: body.page_id ? 400 : 200 }, data: {} };
+            };
+            const fetch = async path => {
+                called.push(path);
+                if (path === '/api/meta/accounts') return { ok: true, json: async () => ({
+                    accounts: [{ id: 'act_123', name: 'Synthetic', currency: 'USD' }]
+                }) };
+                assert.equal(path, '/api/meta/pages?account_id=act_123');
+                return { ok: true, json: async () => ({
+                    pages: [{ id: '1', name: 'First' }, { id: '2', name: 'Second' }]
+                }) };
+            };
+        """
+        script += self.loaders
+        script += r"""
+            loadAdsAndAdsets = async () => {
+                await pagesLoadedPromise;
+                called.push('ads');
+            };
+            (async () => {
+                await loadAccounts();
+                assert.deepEqual(called, [
+                    '/api/meta/accounts',
+                    { account_id: 'act_123', page_id: 'stale-page' },
+                    { account_id: 'act_123', page_id: '' },
+                    '/api/meta/pages?account_id=act_123',
+                    'ads'
+                ]);
+                assert.equal(selectedAccount, 'act_123');
+                assert.equal(selectedAccountCurrency, 'USD');
+                assert.equal(selectedPage, null);
+                assert.equal(pageCleared, true);
+                assert.equal(storage.has('pageId'), false);
+                assert.equal(storage.has('pageAccessToken'), false);
+
+                // A newer choice must survive a late rejection of the restore.
+                chooseAnotherAccount = true;
+                selectedAccount = null;
+                storage.set('pageId', 'stale-page');
+                called.length = 0;
+                await loadAccounts();
+                assert.deepEqual(called, [
+                    '/api/meta/accounts',
+                    { account_id: 'act_123', page_id: 'stale-page' },
+                ]);
+                assert.equal(selectedAccount, 'act_456');
+                assert.equal(selectedPage.id, 'other-page');
+                assert.equal(storage.get('pageId'), 'other-page');
+            })().catch(error => {
+                console.error(error);
+                process.exitCode = 1;
+            });
+        """
+        result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_rejected_page_save_clears_current_selection_and_keeps_newer_choice(self):
+        script = r"""
+            const assert = require('node:assert/strict');
+            let selectedAccount = 'act_123', selectedPage = { id: '12' };
+            let pages = [];
+            const storage = new Map([['pageId', '12']]);
+            const localStorage = {
+                setItem: (key, value) => storage.set(key, value),
+                removeItem: key => storage.delete(key)
+            };
+            const element = () => ({ textContent: '', value: '', classList: {
+                hidden: true,
+                add() { this.hidden = true; },
+                remove() { this.hidden = false; }
+            }});
+            const warning = element();
+            const document = { getElementById: () => warning };
+            let cleared = 0, reviewed = 0, modalClosed = 0;
+            const pageSelect = {
+                clear: () => cleared++,
+                setOptions() {}, setValue() {}
+            };
+            const renderLaunchReview = () => reviewed++;
+            const closeAddPageModal = () => modalClosed++;
+            const pageIdInput = { value: '42' }, pageIdError = element();
+            const confirmPageBtn = { addEventListener: (_event, handler) => addPage = handler };
+            let addPage;
+            let resolveMutation;
+            const apiMutation = (path, { body }) => {
+                assert.equal(path, '/api/meta/select-account');
+                assert.equal(body.account_id, 'act_123');
+                assert(body.page_id);
+                return new Promise(resolve => resolveMutation = resolve);
+            };
+            const fetch = async () => ({ ok: true, json: async () => ({
+                page: { id: '42', name: 'Synthetic Page' }
+            }) });
+            const rejectPage = () => resolveMutation({
+                response: { ok: false, status: 400 },
+                data: { detail: 'Page unavailable for selected account' }
+            });
+        """
+        script += "async function autoSaveSelection() {" + self._function_body(
+            self.app, "autoSaveSelection"
+        ) + "}\n"
+        script += "function showPageFallback(warningMessage = null, { clearServer = true } = {}) {" + self._function_body(
+            self.app, "showPageFallback"
+        ) + "}\n"
+        handler_start = "confirmPageBtn?.addEventListener('click', async () => {"
+        script += handler_start + self.app.split(handler_start, 1)[1].split("// URL params handling", 1)[0]
+        script += r"""
+            (async () => {
+                let saving = autoSaveSelection();
+                rejectPage();
+                assert.equal(await saving, false);
+                assert.equal(selectedPage, null);
+                assert.equal(storage.has('pageId'), false);
+                assert.match(warning.textContent, /Page unavailable/);
+                assert.equal(cleared, 1);
+                assert.equal(reviewed, 1);
+
+                selectedPage = { id: '12' };
+                saving = autoSaveSelection();
+                // Same ID selected again still represents a newer user choice.
+                selectedPage = { id: '12' };
+                const newerPage = selectedPage;
+                storage.set('pageId', '12');
+                rejectPage();
+                assert.equal(await saving, false);
+                assert.equal(selectedPage, newerPage);
+                assert.equal(storage.get('pageId'), '12');
+                assert.equal(cleared, 1);
+
+                let adding = addPage();
+                await new Promise(resolve => setImmediate(resolve));
+                rejectPage();
+                await adding;
+                assert.equal(modalClosed, 0);
+                assert.match(pageIdError.textContent, /Could not select/);
+                assert.equal(selectedPage, null);
+                assert.equal(storage.has('pageId'), false);
+                assert.equal(confirmPageBtn.disabled, false);
+
+                adding = addPage();
+                await new Promise(resolve => setImmediate(resolve));
+                resolveMutation({ response: { ok: true } });
+                await adding;
+                assert.equal(modalClosed, 1);
+                assert.equal(selectedPage.id, '42');
+                assert.equal(storage.get('pageId'), '42');
+            })().catch(error => {
+                console.error(error);
+                process.exitCode = 1;
+            });
+        """
+        result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_csrf_mutation_helper_supports_json_formdata_and_same_origin_credentials(self):
         helper = self._function_body(self.app, "mutationFetch")
         self.assertIn("credentials: 'same-origin'", helper)
@@ -154,6 +393,8 @@ class CommercialFrontendContractTest(unittest.TestCase):
             self.assertIn(f'id="{element_id}"', self.template)
         scripts = re.findall(r'<script src="([^"]+)"', self.template)
         self.assertEqual(scripts[-1].split("?", 1)[0], "/static/google-drive.js")
+        self.assertNotIn("https://apis.google.com/js/api.js", scripts)
+        self.assertNotIn("gapi.load", self.google_drive)
         local_scripts = [src for src in scripts if src.startswith("/static/")]
         # Every local script must carry the SAME cache-buster. Asserting the
         # shared-ness rather than one hardcoded literal keeps this test honest

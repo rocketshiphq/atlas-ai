@@ -1,7 +1,6 @@
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.concurrency import run_in_threadpool
 from typing import List, Mapping, Optional
@@ -91,6 +90,7 @@ from facebook_service import FacebookService, extract_template_primary_texts
 # Import session management
 from session_manager import get_session_data, get_session_id, init_session
 from csrf import csrf_token_for_response, require_csrf
+from http_headers import StartupStaticFiles, public_shell_response
 from meta_token_resolver import resolve_upload_tokens_for_account
 from commercial_route_policy import matching_route_policy
 from commercial_access import (
@@ -195,7 +195,7 @@ def _allowed_cors_origins() -> list[str]:
 
 
 # Mount static files directory
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/static", StartupStaticFiles(directory="static"), name="static")
 
 # Include routers
 app.include_router(google_router)
@@ -1410,7 +1410,7 @@ async def login_page(request: Request):
 
     html = get_frontend_html(initial_view="login")
     if html:
-        return HTMLResponse(content=html)
+        return public_shell_response(html, request.headers)
     return HTMLResponse(content="<h1>Login page not found</h1>")
 
 
@@ -1538,7 +1538,7 @@ def _public_info_page(page_name: str):
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
                 <title>Atlas {page['title']}</title>
                 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=biceps">
-                <script src="https://cdn.tailwindcss.com"></script>
+                <link rel="stylesheet" href="/static/tailwind.css?v=3.4.17-1">
             </head>
             <body class="bg-gray-50 text-gray-900">
                 <main class="mx-auto max-w-3xl px-6 py-12">
@@ -1567,7 +1567,7 @@ async def serve_frontend(request: Request):
 
     html = get_frontend_html()
     if html:
-        return HTMLResponse(content=html)
+        return public_shell_response(html, request.headers)
     return HTMLResponse(content="""
         <html>
             <body>

@@ -139,6 +139,26 @@ class GetPageByIdTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["page"], {"id": "555", "name": "Mine"})
         self.assertEqual(cache.call_args.args[-1], [page])
 
+    async def test_pending_page_refresh_cannot_replace_newer_selection(self):
+        session = {"account_id": "act_123", "page_id": "old"}
+        earlier, newer = AsyncMock(), AsyncMock()
+        earlier.json.return_value = {"account_id": "act_123", "page_id": "555"}
+        newer.json.return_value = {"account_id": "act_456", "page_id": ""}
+
+        async def refresh(request, account_id):
+            await meta_accounts.select_account(newer)
+            meta_accounts._pages_cache_set(request, account_id, [{"id": "555", "access_token": "fixture"}])
+
+        with patch.object(meta_accounts, "get_session_data", side_effect=lambda _, k: session.get(k)), patch.object(
+            meta_accounts, "set_session_data", side_effect=lambda _, k, v: session.update({k: v})
+        ), patch.object(meta_accounts, "get_meta_pages", side_effect=refresh):
+            with self.assertRaises(HTTPException) as error:
+                await meta_accounts.select_account(earlier)
+        self.assertEqual(error.exception.status_code, 409)
+        self.assertEqual(session["account_id"], "act_456")
+        self.assertIsNone(session["page_id"])
+        self.assertIsNone(session["page_access_token"])
+
     async def test_picker_and_selection_keep_page_token_in_server_session(self):
         session = {"access_token": "test"}
         page = {"id": "555", "name": "Mine", "access_token": "server-only"}

@@ -164,3 +164,17 @@ to the system user. `scripts/check_meta_system_user.py` lists what the token can
 
 MIT. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+
+### Regenerate Tailwind CSS
+
+The checked-in `static/tailwind.css` is served directly. Production needs no Node.js.
+After changing utility classes in the templates, Python-rendered pages, or UI scripts, run
+from the repository root:
+
+```sh
+npm ci --prefix scripts/tailwind
+./scripts/tailwind/node_modules/.bin/tailwindcss -c scripts/tailwind/tailwind.config.cjs -i scripts/tailwind/input.css -o static/tailwind.css --minify
+```
+
+Commit the regenerated stylesheet with the source changes. Update the stylesheet version
+query in `templates/index.html` and `app_simple.py` when the generated CSS changes.

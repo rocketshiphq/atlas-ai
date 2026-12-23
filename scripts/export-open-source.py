@@ -54,6 +54,10 @@ scripts/deploy_production.sh
 scripts/export-open-source.py
 scripts/organization.py
 scripts/provision_workspace.py
+scripts/tailwind/package.json
+scripts/tailwind/package-lock.json
+scripts/tailwind/input.css
+scripts/tailwind/tailwind.config.cjs
 scripts/tests/test_export.py
 scripts/tests/test_organization.py
 """.split())

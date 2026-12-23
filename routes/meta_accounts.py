@@ -540,7 +540,15 @@ async def select_account(request: Request):
         # A restored selection can arrive before the browser loads the picker.
         pages = _pages_cache_get(request, account_id)
         if pages is None:
+            # A newer account or Page can be selected while Meta is responding.
+            # Never apply a stale lookup over a selection that already changed.
+            def selection():
+                return (get_session_data(request, "account_id"), get_session_data(request, "page_id"))
+
+            previous = selection()
             await get_meta_pages(request, account_id)
+            if selection() != previous:
+                raise HTTPException(status_code=409, detail="Account or Page changed during lookup")
             pages = _pages_cache_get(request, account_id)
         page = next((p for p in pages or [] if p.get("id") == page_id), None)
         if page is None:

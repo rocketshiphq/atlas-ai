@@ -18,7 +18,6 @@ window.Atlas.state = {
     googleAccessToken: null,
     googleApiKey: null,
     googleClientId: null,
-    pickerApiLoaded: false,
 
     // Meta data
     pages: [],
@@ -167,11 +166,6 @@ Object.defineProperty(window, 'googleApiKey', {
 Object.defineProperty(window, 'googleClientId', {
     get: () => window.Atlas.state.googleClientId,
     set: (v) => { window.Atlas.state.googleClientId = v; }
-});
-
-Object.defineProperty(window, 'pickerApiLoaded', {
-    get: () => window.Atlas.state.pickerApiLoaded,
-    set: (v) => { window.Atlas.state.pickerApiLoaded = v; }
 });
 
 Object.defineProperty(window, 'isScanningDrive', {

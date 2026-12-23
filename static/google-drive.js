@@ -51,7 +51,6 @@ async function checkGoogleAuthStatus() {
 
         if (data.authenticated) {
             connected?.classList.remove('hidden');
-            loadPickerApi();
 
             // Auto-open file picker if just authenticated via OAuth
             const urlParams = new URLSearchParams(window.location.search);
@@ -68,16 +67,6 @@ async function checkGoogleAuthStatus() {
         }
     } catch (error) {
         console.error('Error checking Google auth status:', error);
-    }
-}
-
-// Load Google Picker API
-function loadPickerApi() {
-    if (typeof gapi !== 'undefined' && !pickerApiLoaded) {
-        gapi.load('picker', () => {
-            pickerApiLoaded = true;
-            console.log('Google Picker API loaded');
-        });
     }
 }
 

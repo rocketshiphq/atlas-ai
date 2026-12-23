@@ -15,6 +15,9 @@ async function handleTemplatePageSelection(templateData) {
     window.acknowledgedPageChange = false;
 
     const actorId = templateData?.creative?.actor_id;
+    const account = selectedAccount;
+    const template = selectedTemplate;
+    const sameTemplate = () => selectedAccount === account && selectedTemplate === template;
 
     // Hide all page sections first
     document.getElementById('page-prompt-section')?.classList.add('hidden');
@@ -32,8 +35,12 @@ async function handleTemplatePageSelection(templateData) {
     if (typeof pagesLoadedPromise !== 'undefined' && pagesLoadedPromise) {
         document.getElementById('page-loading-section')?.classList.remove('hidden');
         await pagesLoadedPromise;
+        if (!sameTemplate()) return;
         document.getElementById('page-loading-section')?.classList.add('hidden');
     }
+
+    const priorPage = selectedPage;
+    const stillCurrent = () => sameTemplate() && selectedPage === priorPage;
 
     // First check if page is already in our local pages list
     let matchingPage = pages.find(p => p.id === actorId);
@@ -56,6 +63,7 @@ async function handleTemplatePageSelection(templateData) {
             const response = await fetch(url);
             if (response.ok) {
                 const data = await response.json();
+                if (!stillCurrent()) return;
                 if (data.page) {
                     matchingPage = data.page;
                     console.log('handleTemplatePageSelection - fetched from API:', { id: matchingPage.id });
@@ -71,6 +79,7 @@ async function handleTemplatePageSelection(templateData) {
             pageLookupError = 'Could not check whether the template page is connected to this ad account.';
         }
 
+        if (!stillCurrent()) return;
         // Hide loading state
         document.getElementById('page-loading-section')?.classList.add('hidden');
     }
@@ -85,11 +94,8 @@ async function handleTemplatePageSelection(templateData) {
     selectedPage = { id: matchingPage.id };
     localStorage.setItem('pageId', matchingPage.id);
 
-    // Show confirmation UI
-    showPageConfirmation(matchingPage.name);
-
-    // Save to session
-    await autoSaveSelection();
+    // Confirm only after the server accepts this still-current selection.
+    if (await autoSaveSelection() && sameTemplate()) showPageConfirmation(matchingPage.name);
 }
 
 // Show page confirmation UI
@@ -109,7 +115,7 @@ function showPageConfirmation(pageName) {
 // page selection MUST be cleared so the user is forced to consciously pick.
 // Without this, a stale page from a previous session/template stays visible
 // in the dropdown and could be used to publish ads under the wrong page.
-function showPageFallback(warningMessage = null) {
+function showPageFallback(warningMessage = null, { clearServer = true } = {}) {
     document.getElementById('page-prompt-section')?.classList.add('hidden');
     document.getElementById('page-confirmation-section')?.classList.add('hidden');
     document.getElementById('page-loading-section')?.classList.add('hidden');
@@ -131,7 +137,7 @@ function showPageFallback(warningMessage = null) {
 
         // Also clear server-side session so a page reload doesn't restore
         // the stale page_id from the previous /select-account call.
-        if (selectedAccount) {
+        if (clearServer && selectedAccount) {
             apiMutation('/api/meta/select-account', {
                 body: { account_id: selectedAccount, page_id: '' },
             }).catch(e => console.warn('Could not clear server-side page selection:', e));
@@ -353,22 +359,30 @@ function getRelativeTime(dateString) {
 
 // Auto-save selection to backend
 async function autoSaveSelection() {
-    if (!selectedAccount || !selectedPage?.id) return;
+    const account = selectedAccount;
+    const page = selectedPage;
+    if (!account || !page?.id) return false;
 
-    console.log('autoSaveSelection - selectedPage:', {
-        id: selectedPage.id
-    });
-
+    const stillCurrent = () => selectedAccount === account && selectedPage === page;
+    let warning = 'Could not save this Page. Please select a Page again.';
     try {
-        await apiMutation('/api/meta/select-account', {
-            body: {
-                account_id: selectedAccount,
-                page_id: selectedPage.id
-            }
+        const { response, data } = await apiMutation('/api/meta/select-account', {
+            body: { account_id: account, page_id: page.id }
         });
+        if (response.ok) return stillCurrent();
+        warning = data?.detail || warning;
     } catch (error) {
         console.error('Error auto-saving selection:', error);
     }
+
+    if (stillCurrent()) {
+        // A rejected mutation has not selected this Page on the server.
+        // Clear the browser state without issuing another mutation that could
+        // overwrite a newer choice while its request is in flight.
+        showPageFallback(warning, { clearServer: false });
+        if (typeof renderLaunchReview === 'function') renderLaunchReview();
+    }
+    return false;
 }
 
 // Initialize selects
@@ -570,13 +584,12 @@ async function initializeProduct(data) {
     productInitializationPromise = (async () => {
         commercialSection?.classList.add('hidden');
         appSection?.classList.remove('hidden');
-        if (typeof initWorkspaceAdmin === 'function') await initWorkspaceAdmin(data);
         handleRoute(window.location.pathname);
         if (data.account_id) selectedAccount = data.account_id;
 
         // Google and all product loaders start only after the named capability.
-        await checkGoogleAuthStatus();
-        const loadPromises = [loadAccounts(), loadPages(data.account_id || null)];
+        const loadPromises = [checkGoogleAuthStatus(), loadAccounts(), loadPages(data.account_id || null)];
+        if (typeof initWorkspaceAdmin === 'function') loadPromises.push(initWorkspaceAdmin(data));
         if (data.account_id) loadPromises.push(loadAdsAndAdsets());
         await Promise.all(loadPromises);
         loadUploadHistory();
@@ -657,10 +670,16 @@ confirmPageBtn?.addEventListener('click', async () => {
 
     try {
         const acctId = selectedAccount || '';
+        const priorPage = selectedPage;
         const url = `/api/meta/page/${encodeURIComponent(pageId)}` +
                     (acctId ? `?account_id=${encodeURIComponent(acctId)}` : '');
         const response = await fetch(url);
         const data = await response.json();
+        if (selectedAccount !== acctId || selectedPage !== priorPage) {
+            pageIdError.textContent = 'Selection changed while adding this Page. Please try again.';
+            pageIdError.classList.remove('hidden');
+            return;
+        }
 
         if (!response.ok) {
             pageIdError.textContent = data.detail || 'Could not find page';
@@ -692,8 +711,14 @@ confirmPageBtn?.addEventListener('click', async () => {
         // Auto-select the newly added page
         pageSelect.setValue(page.id);
         selectedPage = { id: page.id };
-        await autoSaveSelection();
+        localStorage.setItem('pageId', page.id);
+        if (!await autoSaveSelection()) {
+            pageIdError.textContent = 'Could not select this Page. Please try again.';
+            pageIdError.classList.remove('hidden');
+            return;
+        }
 
+        if (typeof renderLaunchReview === 'function') renderLaunchReview();
         closeAddPageModal();
     } catch (error) {
         console.error('Error adding page:', error);
