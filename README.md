@@ -124,6 +124,13 @@ Set these on the service. Keep secrets in Secret Manager.
 
 Firestore is used only from the server. `firestore.rules` denies all browser access.
 
+### Switch new Google Drive connections to a team OAuth client
+
+1. Keep `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` pointing to the original client. Older sessions have no client ID and rely on this pair. Register the exact existing `GOOGLE_REDIRECT_URI` with the new web OAuth client and enable Drive access for the same scope.
+2. Configure `GOOGLE_TEAM_CLIENT_ID=<team-web-client-id>` and `GOOGLE_TEAM_CLIENT_SECRET=<team-secret-reference>` on every serving instance. Use your deployment’s secret binding for the secret. Roll out the client-aware code everywhere with `GOOGLE_NEW_CONNECTION_CLIENT=legacy` (the default).
+3. Set `GOOGLE_NEW_CONNECTION_CLIENT=team` for new consent requests. Check a fresh Drive connection, an existing connection and a token refresh for each client. Authorizations already in progress finish with the client that started them.
+4. To roll back new connections, set `GOOGLE_NEW_CONNECTION_CLIENT=legacy` everywhere. Keep both credential pairs and the client-aware release serving until outstanding authorizations and sessions for the retired client have expired or users have reconnected. A token issued by one client cannot be transferred by changing the selector.
+
 ### Give people access
 
 In production, people need a workspace. Create one and a single-use owner invitation:

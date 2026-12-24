@@ -163,6 +163,7 @@ class FirestoreSessionRepository:
         value: Any = None,
         *,
         expected_version: Optional[int] = None,
+        expected_fields: Optional[Mapping[str, Any]] = None,
         now: Optional[datetime] = None,
     ) -> SessionRecord:
         session_id = _require_session_id(session_id)
@@ -183,6 +184,8 @@ class FirestoreSessionRepository:
             if expected_version is not None and version != expected_version:
                 raise SessionConflictError("session version changed")
             payload = self._decrypt(session_id, existing)
+            if expected_fields is not None and any(payload.get(k) != v for k, v in expected_fields.items()):
+                raise SessionConflictError("session fields changed")
             payload.update(deepcopy(dict(updates)))
             document = self._encrypted_document(
                 session_id,

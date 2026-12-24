@@ -182,7 +182,11 @@ class LaunchReadinessSecurityTest(unittest.TestCase):
         store = _StrictSessionStore()
         client = _client_with_session_cookie("legacy-missing-session")
 
-        with patch("session_manager.session_store", store):
+        with (
+            patch("session_manager.session_store", store),
+            patch("routes.google.GOOGLE_CLIENT_ID", "test-client"),
+            patch("routes.google.GOOGLE_CLIENT_SECRET", "test-secret"),
+        ):
             response = client.get("/api/google/auth", follow_redirects=False)
 
         self.assertEqual(response.status_code, 307)

@@ -743,7 +743,9 @@ if (urlParams.get('error')) {
 if (urlParams.get('google_error')) {
     // Only show error if not already connected (avoid showing stale errors)
     const alreadyConnected = document.getElementById('drive-connected')?.classList.contains('hidden') === false;
-    if (!alreadyConnected) {
+    if (urlParams.get('google_error') === 'retry_consent') {
+        showToast('Google did not grant offline access. Reconnect Drive and approve access to try again.', 'error');
+    } else if (!alreadyConnected) {
         console.warn('Google auth error:', urlParams.get('google_error'));
         // Don't show alert - just log it. User can retry.
     }

@@ -189,7 +189,7 @@ class FileSessionStore:
     def get(self, session_id: str) -> dict:
         """Get session data by ID."""
         with self._lock:
-            return self._sessions.get(session_id, {})
+            return dict(self._sessions.get(session_id, {}))
 
     def set(self, session_id: str, data: dict):
         """Set session data and persist to file."""
@@ -197,12 +197,15 @@ class FileSessionStore:
             self._sessions[session_id] = data
             self._save()
 
-    def update(self, session_id: str, key: str, value):
-        """Update a single key in session and persist."""
+    def update(self, session_id: str, key, value=None, *, expected_fields=None):
+        """Update related fields together under the session lock."""
         with self._lock:
-            if session_id not in self._sessions:
-                self._sessions[session_id] = {}
-            self._sessions[session_id][key] = value
+            if expected_fields is not None:
+                data = self._sessions.get(session_id)
+                if data is None or any(data.get(k) != v for k, v in expected_fields.items()):
+                    raise SessionConflictError("session fields changed")
+            updates = {key: value} if isinstance(key, str) else key
+            self._sessions.setdefault(session_id, {}).update(updates)
             self._save()
 
     def delete(self, session_id: str):

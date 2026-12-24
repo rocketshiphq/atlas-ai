@@ -38,6 +38,9 @@ META_SYSTEM_USER_WORKSPACE_IDS = frozenset(
 # ============ Google OAuth Configuration ============
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
+GOOGLE_TEAM_CLIENT_ID = os.getenv("GOOGLE_TEAM_CLIENT_ID")
+GOOGLE_TEAM_CLIENT_SECRET = os.getenv("GOOGLE_TEAM_CLIENT_SECRET")
+GOOGLE_NEW_CONNECTION_CLIENT = os.getenv("GOOGLE_NEW_CONNECTION_CLIENT", "legacy")
 GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI", "http://localhost:5003/api/google/callback")
 # Use full drive scope to enable downloading from shared drives
 GOOGLE_SCOPES = "https://www.googleapis.com/auth/drive"

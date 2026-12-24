@@ -21,6 +21,9 @@ from http_headers import content_disposition_attachment
 from config import (
     GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET,
+    GOOGLE_NEW_CONNECTION_CLIENT,
+    GOOGLE_TEAM_CLIENT_ID,
+    GOOGLE_TEAM_CLIENT_SECRET,
     GOOGLE_REDIRECT_URI,
     GOOGLE_SCOPES,
     GOOGLE_API_KEY,
@@ -28,7 +31,7 @@ from config import (
 from session_manager import (
     get_session_id,
     get_session_data,
-    set_session_data,
+    SessionConflictError,
     set_oauth_start_session_data,
     session_store,
 )
@@ -47,12 +50,33 @@ MAX_GOOGLE_429_RETRIES = 5
 
 # ============ Helper Functions ============
 
-async def refresh_google_token(request: Request) -> Optional[str]:
-    """Refresh Google access token using refresh token"""
-    refresh_token = get_session_data(request, "google_refresh_token")
+def new_connection_client_id():
+    return {"legacy": GOOGLE_CLIENT_ID, "team": GOOGLE_TEAM_CLIENT_ID}.get(
+        GOOGLE_NEW_CONNECTION_CLIENT
+    )
 
-    if not refresh_token:
-        logger.info("No refresh token available")
+
+def client_secret_for(client_id):
+    # Match the actual ID saved with the grant, even after a selector change.
+    if not client_id or GOOGLE_CLIENT_ID == GOOGLE_TEAM_CLIENT_ID:
+        return None
+    if client_id == GOOGLE_CLIENT_ID:
+        return GOOGLE_CLIENT_SECRET
+    if client_id == GOOGLE_TEAM_CLIENT_ID:
+        return GOOGLE_TEAM_CLIENT_SECRET
+    return None
+
+
+async def refresh_google_token(request: Request) -> Optional[str]:
+    """Refresh using only the client that issued this grant."""
+    session_id = get_session_id(request)
+    if not session_id:
+        return None
+    session = session_store.get(session_id)
+    refresh_token = session.get("google_refresh_token")
+    client_id = session.get("google_client_id", GOOGLE_CLIENT_ID)
+    secret = client_secret_for(client_id)
+    if not refresh_token or not secret:
         return None
 
     try:
@@ -60,28 +84,33 @@ async def refresh_google_token(request: Request) -> Optional[str]:
             response = await client.post(
                 "https://oauth2.googleapis.com/token",
                 data={
-                    "client_id": GOOGLE_CLIENT_ID,
-                    "client_secret": GOOGLE_CLIENT_SECRET,
+                    "client_id": client_id,
+                    "client_secret": secret,
                     "refresh_token": refresh_token,
-                    "grant_type": "refresh_token"
-                }
+                    "grant_type": "refresh_token",
+                },
             )
+            response.raise_for_status()
             token_data = response.json()
 
-            if "error" in token_data:
-                logger.error(f"Token refresh failed: {token_data.get('error')}")
-                return None
-
-            new_access_token = token_data.get("access_token")
-            if new_access_token:
-                # Update session with new access token
-                set_session_data(request, "google_access_token", new_access_token)
-                logger.info("Google token refreshed successfully")
-                return new_access_token
-
+        access_token = token_data.get("access_token")
+        if not access_token or "error" in token_data:
             return None
-    except Exception as e:
-        logger.error(f"Error refreshing Google token: {e}")
+        try:
+            session_store.update(
+                session_id, {"google_access_token": access_token, "google_client_id": client_id},
+                expected_fields={"google_client_id": session.get("google_client_id"),
+                                 "google_refresh_token": refresh_token},
+            )
+        except SessionConflictError:
+            # Another refresh may just have marked this legacy grant with its client ID.
+            current = session_store.get(session_id)
+            if current.get("google_client_id") == client_id and current.get("google_refresh_token") == refresh_token:
+                return current.get("google_access_token")
+            return None
+        return access_token
+    except Exception:
+        logger.warning("Google token refresh failed")
         return None
 
 
@@ -126,13 +155,17 @@ async def get_valid_google_token(request: Request) -> Optional[str]:
 @router.get("/auth")
 async def google_auth(request: Request):
     """Redirect user to Google OAuth"""
+    client_id = new_connection_client_id()
+    if not client_secret_for(client_id):
+        raise HTTPException(status_code=503, detail="Google OAuth client unavailable")
     state = str(uuid.uuid4())
-
-    set_oauth_start_session_data(request, "google_oauth_state", state)
+    set_oauth_start_session_data(
+        request, "google_oauth_state", {"state": state, "client_id": client_id}
+    )
 
     oauth_url = (
         f"https://accounts.google.com/o/oauth2/v2/auth?"
-        f"client_id={GOOGLE_CLIENT_ID}"
+        f"client_id={client_id}"
         f"&redirect_uri={GOOGLE_REDIRECT_URI}"
         f"&response_type=code"
         f"&scope={GOOGLE_SCOPES}"
@@ -160,19 +193,34 @@ async def google_callback(request: Request, code: str = None, error: str = None,
     # `not stored_state` guard a forged callback with no state param yields
     # None == None and passes (login CSRF), matching routes/meta_oauth.py.
     stored_state = get_session_data(request, "google_oauth_state")
-    valid_state = bool(stored_state) and state == stored_state
+    # Older revisions saved only the nonce and could only start legacy consent.
+    if isinstance(stored_state, dict):
+        nonce = stored_state.get("state")
+        client_id = stored_state.get("client_id")
+    else:
+        nonce, client_id = stored_state, GOOGLE_CLIENT_ID
+    valid_state = bool(state) and state == nonce
     logger.info("Google OAuth callback state validation: valid=%s", valid_state)
     if not valid_state:
         return RedirectResponse(url="/?google_error=invalid_state")
     # Single-use: clear immediately so a captured state cannot be replayed.
-    set_session_data(request, "google_oauth_state", None)
+    session_id = get_session_id(request)
+    claimed = {"exchanging": state}
+    try:
+        session_store.update(session_id, "google_oauth_state", claimed,
+                             expected_fields={"google_oauth_state": stored_state})
+    except SessionConflictError:
+        return RedirectResponse(url="/?google_error=invalid_state")
+    secret = client_secret_for(client_id)
+    if not secret:
+        return RedirectResponse(url="/?google_error=client_unavailable")
 
     try:
         # Exchange code for tokens
         token_url = "https://oauth2.googleapis.com/token"
         data = {
-            "client_id": GOOGLE_CLIENT_ID,
-            "client_secret": GOOGLE_CLIENT_SECRET,
+            "client_id": client_id,
+            "client_secret": secret,
             "code": code,
             "grant_type": "authorization_code",
             "redirect_uri": GOOGLE_REDIRECT_URI
@@ -182,13 +230,25 @@ async def google_callback(request: Request, code: str = None, error: str = None,
             response = await client.post(token_url, data=data)
             token_data = response.json()
 
-        if "error" in token_data:
+        if not response.is_success or "error" in token_data or not token_data.get("access_token"):
             logger.error("Google OAuth token exchange failed")
             return RedirectResponse(url="/?google_error=token_exchange_failed")
 
-        # Store tokens in file-based session storage
-        set_session_data(request, "google_access_token", token_data.get("access_token"))
-        set_session_data(request, "google_refresh_token", token_data.get("refresh_token"))
+        if not token_data.get("refresh_token"):
+            # Reconsent can select a different account even when the client is unchanged.
+            # Keep the previous grant intact until Google issues a complete replacement.
+            return RedirectResponse(url="/?google_error=retry_consent")
+
+        session_store.update(
+            session_id,
+            {
+                "google_access_token": token_data["access_token"],
+                "google_refresh_token": token_data["refresh_token"],
+                "google_client_id": client_id,
+                "google_oauth_state": None,
+            },
+            expected_fields={"google_oauth_state": claimed},
+        )
 
         logger.info("Google OAuth successful")
         return RedirectResponse(url="/?google_authenticated=true")
@@ -210,7 +270,8 @@ async def get_google_auth_status(request: Request):
     return {
         "authenticated": bool(google_token),
         "expired": False,  # We'll find out if expired when they try to use it
-        "client_id": GOOGLE_CLIENT_ID,
+        "client_id": (get_session_data(request, "google_client_id", GOOGLE_CLIENT_ID)
+                      if google_token else new_connection_client_id()),
         "api_key": GOOGLE_API_KEY,
     }
 
@@ -221,11 +282,15 @@ async def google_logout(request: Request):
     # Clear Google-specific data from file storage
     session_id = get_session_id(request)
     if session_id:
-        session_data = session_store.get(session_id)
-        session_data.pop("google_access_token", None)
-        session_data.pop("google_refresh_token", None)
-        session_data.pop("google_oauth_state", None)
-        session_store.set(session_id, session_data)
+        try:
+            session_store.update(
+                session_id,
+                {"google_access_token": None, "google_refresh_token": None,
+                 "google_client_id": None, "google_oauth_state": None},
+                expected_fields={},
+            )
+        except SessionConflictError:
+            pass  # Already expired or revoked.
     return {"success": True}
 
 
